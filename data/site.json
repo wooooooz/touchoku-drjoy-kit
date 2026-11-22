@@ -1,0 +1,22 @@
+{
+  "_readme": "病院ごとに変える値。項目の意味は docs/導入の手引き.md の「2. 病院ごとの値を決める」を見てください。",
+  "prod_root": "\\\\fileserver\\share$\\00_DrJOY\\当直勤務表",
+  "master_root": "\\\\fileserver\\share$\\当直表",
+  "drjoy_share": "",
+  "login_domain": "example.ac.jp",
+  "ad_domain": "EXAMPLE",
+  "admin_logins": ["user003", "user004", "user005"],
+  "alert_to": "user003@example.ac.jp",
+  "admin_addrs": ["user003@example.ac.jp"],
+  "clerk_to": [],
+  "start_month": "2026-11",
+  "deadline_day": 20,
+  "deadline_time": "12:00",
+  "quiet_from": "14:55",
+  "quiet_to": "15:15",
+  "roster_min_doctors": 20,
+  "roster_min_staffs": 50,
+  "drjoy_template": "",
+  "shozoku_exclude_owners": ["集中治療室", "内科", "管理当直", "内科C 初期研"],
+  "non_duty_depts": ["リハビリテーション部", "病理診断科", "医療安全", "研修管理室", "所属未分類"]
+}

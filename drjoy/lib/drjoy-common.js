@@ -20,9 +20,9 @@ function log(msg) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Every script shares PROFILE_DIR, and Chrome refuses a profile that another
-// Chrome still has open (it exits at once with code 21). On 2026-11-04 the 15:30
-// KotaiSync started while a request-list run from another session held the
-// profile, and failed. Wait for the other run to finish instead (20261104).
+// Chrome still has open (it exits at once with code 21). On 2026-11-04 one
+// scheduled run started while another run held the profile, and failed.
+// Wait for the other run to finish instead (20261104).
 const PROFILE_WAIT_MIN = 15;
 const PROFILE_RETRY_SEC = 20;
 
@@ -86,7 +86,7 @@ async function waitForScreen(page, { url, urlPart, readyLocator, timeoutSec, hea
     if (onLoginForm) {
       if (headless) throw new Error('Not logged in. Run once without --headless (or with --login-only) to log in.');
       if (!promptedLogin) {
-        log('Dr.JOY のログイン画面です。開いたウィンドウで user003 としてログインしてください。');
+        log('Dr.JOY のログイン画面です。開いたウィンドウで、Dr.JOY の管理者のアカウントでログインしてください。');
         promptedLogin = true;
       }
     } else if (!page.url().includes(urlPart)) {

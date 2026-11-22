@@ -39,7 +39,7 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatt
     -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -MultipleInstances IgnoreNew
 
 Register-ScheduledTask -TaskName $TaskName -TaskPath $TaskPath -Action $action -Trigger $trigger -Principal $principal -Settings $settings `
-    -Description '当直アプリ名簿更新: Dr.JOY スタッフ一覧をエクスポート → roster_refresh.py → 問題があれば user003 へメール。C:\tools\touchoku\drjoy\tasks\Run-TouchokuRosterDaily.ps1' `
+    -Description '当直アプリ名簿更新: Dr.JOY スタッフ一覧をエクスポート → roster_refresh.py → 問題があれば管理者（data\site.json の alert_to）へメール。drjoy\tasks\Run-TouchokuRosterDaily.ps1' `
     -Force | Out-Null
 
 $t = Get-ScheduledTask -TaskName $TaskName -TaskPath $TaskPath

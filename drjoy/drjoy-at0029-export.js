@@ -231,7 +231,7 @@ function validateWorkRecord(buf, fileName, opts) {
   if (!fileName.includes('_医師_')) problems.push(`file name "${fileName}" does not contain _医師_`);
   const lines = new TextDecoder('shift_jis').decode(buf).split(/\r?\n/).filter((l) => l.length > 0);
   const header = lines[1] || '';
-  // The deck stops when these are missing (dtx18_stats.load_work_record_ot).
+  // Columns the consumers of the work-record export expect.
   for (const h of ['氏名', '職員コード', '残業時間（25％）', '法定休日時間（35％）']) {
     if (!header.includes(h)) problems.push(`header "${h}" not found in row 2 (Shift_JIS)`);
   }

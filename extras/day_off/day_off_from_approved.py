@@ -23,13 +23,13 @@ import json
 import os
 import sys
 
-TA_TOOLS = r"C:\tools\touchoku\tools"
+# the kit's tools\ (this file is copied to drjoy_import\tools\, so it is two levels up and then tools\)
+TA_TOOLS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools")
 sys.path.insert(0, TA_TOOLS)
 import contract as C            # noqa: E402
 import day_off_plan as D        # noqa: E402
 import master_store as MST      # noqa: E402
 
-DUTY_ROOT = r"\\fileserver\share$\00_DrJOY\当直勤務表"
 
 
 def month_folder(yy, mm):

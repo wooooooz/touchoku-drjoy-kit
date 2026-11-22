@@ -30,20 +30,20 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import contract as C  # noqa: E402
 
-USERS = r"A\Domain Users"
+DOMAIN = C.SITE["ad_domain"]                       # AD のドメイン名（NetBIOS 名。data/site.json）
+USERS = DOMAIN + r"\Domain Users"
 # 管理者だけの月フォルダ（管理者 20260928: 9月の試験用・10月の予行は一般ユーザーから見えないように。管理者の動作検証に使う）。
 #   本番の最初の月（shozoku.REAL_FROM・dtx14_daily_sync.SYNC_FROM と同じ 2026-11）より前の月と、試験用フォルダ
-PRIVATE_BEFORE = (2026, 11)
+PRIVATE_BEFORE = C.START_MONTH                     # data/site.json の start_month
 # 試験用の月フォルダ（管理者 20260928: 10月も「(動作確認用テストフォルダ)」を付けて事務担当・事務担当2が混乱しないように）
 TEST_SUFFIX = "(動作確認用テストフォルダ)"
-PRIVATE_DIRS = ("R8年9月" + TEST_SUFFIX, "R8年10月" + TEST_SUFFIX)
+PRIVATE_DIRS = ()                                  # 試験用に作った月フォルダの名前（例: "R8年10月" + TEST_SUFFIX）
 
 
 def parse_test_dir(name):
     """'R8年10月(動作確認用テストフォルダ)' → (2026, 10)。試験用フォルダでなければ None。"""
     return C.parse_month_dir(name[:-len(TEST_SUFFIX)]) if name.endswith(TEST_SUFFIX) else None
-DOMAIN = "A"
-ADMINS = ("user003", "user004", "user005")          # 管理者・事務担当・事務担当2
+ADMINS = tuple(C.SITE["admin_logins"] or ())      # 管理者・事務の Windows のログイン名（data/site.json）
 KEEP = {"domain users", "domain admins", "administrator"}   # A\ 配下で個人扱いしないもの
 
 

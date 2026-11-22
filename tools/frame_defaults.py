@@ -18,19 +18,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dtx14_extract as X
 import contract as C
 
-DEFAULT_XLSM = r"C:\tools\touchoku\sample\DTX14_sample.xlsm"
+DEFAULT_XLSM = os.path.join(C.ROOT, "sample", "DTX14_sample.xlsm")   # 見本の当直表（リポジトリには入れていない。--xlsm で渡す）
 FRAMES = os.path.join(C.ROOT, "data", "frames.json")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--xlsm", default=DEFAULT_XLSM)
-    ap.add_argument("--staffs", default=r"C:\Users\user003\Downloads\staffs (65).csv")
+    ap.add_argument("--staffs", default=None, help="Dr.JOY の名簿 CSV（省略＝contract.newest_staffs()）")
     ap.add_argument("--year", type=int, default=2026)
     ap.add_argument("--month", type=int, default=9)
     a = ap.parse_args()
 
-    recs, _ = X.extract(a.xlsm, a.staffs, a.year, a.month)
+    recs, _ = X.extract(a.xlsm, a.staffs or C.newest_staffs(), a.year, a.month)
     cnt = collections.Counter()
     for r in recs:
         cnt[(r["frame_id"], r["date"], r["band"], bool(r["oncall"]))] += 1

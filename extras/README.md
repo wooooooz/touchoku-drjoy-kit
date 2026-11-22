@@ -10,6 +10,7 @@
 |---|---|---|
 | [teams_links](teams_links/README.md) | 公開用 PDF の氏名に Teams のチャットへのリンクを付ける | `tools/` |
 | [manager_roster](manager_roster/README.md) | 管理当直の名簿（別のアプリの名簿）から、管理当直の初期メンバーを作る | `tools/` |
+| [naika_members](naika_members/README.md) | 内科（ファースト）の初期メンバーを「4科の専攻医＋名指しの医師」で作る | `tools/` と `data/` |
 | [toban](toban/README.md) | 当番当直（日ごとに担当の科が決まる当直）の表を作る・取り出す・直す道具 | `tools/` |
 | [strip_codes](strip_codes/README.md) | 全職員が読む月フォルダのファイルから、職員コードを毎日消す | `tools/` |
 | [wp_publish](wp_publish/README.md) | 公開用 PDF を院内掲示板（WordPress）のページに毎日載せる | `tools/` |

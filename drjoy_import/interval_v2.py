@@ -66,13 +66,14 @@
 from __future__ import annotations
 
 import datetime as dt
+import os
 import re
 import sys
 from collections import defaultdict
 
-sys.path.insert(0, r"C:\tools\touchoku\drjoy_import")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import openpyxl
-import dtx18_stats as A
+import dtx_common as A
 
 WIN_NORMAL, NEED_NORMAL = 24, 9        # 通常・宿日直許可あり当直
 WIN_NOPERMIT, NEED_NOPERMIT = 46, 18   # 宿日直許可なし（B水準）
@@ -677,7 +678,9 @@ def compute(folder, log=print):
 
 
 if __name__ == "__main__":
-    folder = sys.argv[1] if len(sys.argv) > 1 else r"C:\Users\user003\Desktop\R8.7月分ローカル"
+    if len(sys.argv) < 2:
+        raise SystemExit("使い方: python interval_v2.py <月フォルダ>")
+    folder = sys.argv[1]
     res = compute(folder)
     print(f"\n{'不足計':>8} {'回数':>4}  {'職位':<14} {'科':<20} 氏名")
     for o in res[:25]:

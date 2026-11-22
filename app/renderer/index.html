@@ -573,8 +573,8 @@ function isNonDutyDept(dept,nonDuty){
   return deptSegs(dept).some(s=>(nonDuty||[]).some(t=>t&&s.includes(t)));
 }
 // config.shozoku（無い古い config は既定値。owners が無ければ、外す4つ以外の提出単位すべて）
-const SHOZOKU_DEFAULT={exclude_owners:['集中治療室','内科','管理当直','内科C 初期研'],
-  non_duty_depts:['リハビリテーション部','病理診断科','医療安全','研修管理室','所属未分類'],exclude_ranks:['初']};
+// 20261122: 中身は data/site.json の shozoku_exclude_owners・non_duty_depts から make_month が config に載せる。ここは古い config 用の空の既定
+const SHOZOKU_DEFAULT={exclude_owners:[],non_duty_depts:[],exclude_ranks:['初']};
 function shozokuSpec(sh,activeOwners){
   sh=sh||{};
   const ex=Array.isArray(sh.exclude_owners)?sh.exclude_owners:SHOZOKU_DEFAULT.exclude_owners;
@@ -1164,19 +1164,11 @@ function defaultMembers(o){
 function deptEntryOf(o){ return (cfg.deptMap&&cfg.deptMap[o])||[]; }
 
 // ---- 名簿の並び順（2026-08-30フィードバック・同日追修正）:
-//   職位ランク（医師(教員)→大学院生→専攻医→初期研→その他。rankOf は @pure の区間）
-//   → 教員はDr.JOYログインIDの昇順（ID番号=採用順の序列）
-//   → それ以外は期の小さい順 → 五十音（かな）
-function kiOf(t){ const m=String(t||'').match(/(\d+)期/); return m?+m[1]:999; }
+//   職位ランク（医師(教員)→大学院生→専攻医→初期研→その他。rankOf は @pure の区間）→ 五十音（かな）
+//   （20261122 公開版: ログインIDの番号順・職名の「期」の順は使わない）
 function cmpPerson(a,b){
   const ra=rankOf(a.title),rb=rankOf(b.title);
   if(ra!==rb) return ra-rb;
-  if(ra===0){  // 教員はログインIDの昇順（序列）。IDが無い人は後ろ
-    const la=String(a.login||'').split('@')[0], lb=String(b.login||'').split('@')[0];
-    if(la!==lb) return (la||'~')<(lb||'~')?-1:1;
-  }
-  const ka=kiOf(a.title),kb=kiOf(b.title);
-  if(ka!==kb) return ka-kb;
   const na=namekey(a.kana)||namekey(a.name), nb=namekey(b.kana)||namekey(b.name);
   return na<nb?-1:na>nb?1:0;
 }
@@ -2285,7 +2277,7 @@ async function loadPrevMonthEnt(o){
   if(!IS_APP||!o) return null;
   const py=cfg.month===1?cfg.year-1:cfg.year, pm=cfg.month===1?12:cfg.month-1;
   // 予行の月（R8.10 など）は前の月として使わない（区分・名簿外を引き継がない・区分の変化も比べない。20260927）
-  if(isRehearsalMonth(py,pm,(cfg.shozoku&&cfg.shozoku.real_from)||'2026-11')) return null;
+  if(isRehearsalMonth(py,pm,(cfg.shozoku&&cfg.shozoku.real_from)||'1900-01')) return null;
   try{
     const mr=await window.td.loadMaster({year:py,month:pm});
     if(!mr||!mr.ok||!mr.master) return null;

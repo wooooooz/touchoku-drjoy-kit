@@ -30,6 +30,7 @@ usage: python -X utf8 tools\new_month.py --month 2026-12 [--dry-run]
        python -X utf8 tools\new_month.py --auto          （来月〔欠けていれば〕と次の次の月）
 """
 import argparse
+import calendar
 import csv
 import datetime as dt
 import os
@@ -57,13 +58,14 @@ def add_months(y, m, k):
 
 
 def deadline_for(y, m, holidays=None):
-    """締切 = 前の月の20日 12:00。土日祝なら前の平日へ。戻り: '10月20日(火) 12:00' の形（config の deadline と同じ）。"""
+    """締切 = 前の月の deadline_day 日 deadline_time（data/site.json。見本は20日 12:00）。土日祝なら前の平日へ。
+    戻り: '10月20日(火) 12:00' の形（config の deadline と同じ）。"""
     holidays = C.load_holidays() if holidays is None else holidays
     py, pm = add_months(y, m, -1)
-    d = dt.date(py, pm, 20)
+    d = dt.date(py, pm, min(int(C.SITE["deadline_day"]), calendar.monthrange(py, pm)[1]))
     while C.is_holiday(d, holidays):
         d -= dt.timedelta(days=1)
-    return f"{d.month}月{d.day}日({WD[d.weekday()]}) 12:00"
+    return f"{d.month}月{d.day}日({WD[d.weekday()]}) {C.SITE['deadline_time']}"
 
 
 def toban_has(y, m, path=None):

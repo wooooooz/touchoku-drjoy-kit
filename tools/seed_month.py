@@ -21,7 +21,7 @@ import dtx14_extract as X       # noqa: E402
 import duty_sheet as D          # noqa: E402
 import master_store as MS       # noqa: E402
 
-DEFAULT_XLSM = r"C:\tools\touchoku\sample\DTX14_sample.xlsm"
+DEFAULT_XLSM = os.path.join(C.ROOT, "sample", "DTX14_sample.xlsm")   # 見本の当直表（リポジトリには入れていない。--xlsm で渡す）
 
 
 def safe(owner):

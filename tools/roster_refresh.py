@@ -2,7 +2,7 @@
 r"""roster_refresh.py — 名簿の更新を一括で（毎日3:30の名簿更新のタスク用）。20261028
 
 Dr.JOY のエクスポート（ブラウザ操作）は先に drjoy/Export-DrJoyStaff.ps1 で済ませる（drjoy/tasks/Run-TouchokuRosterDaily.ps1）。ここは残り:
-  1. Downloads の最新 staffs*.csv（500行以上）→ staff_YYYYMMDD.csv（職業=医師）を
+  1. Downloads の最新 staffs*.csv（data/site.json の roster_min_staffs 行以上）→ staff_YYYYMMDD.csv（職業=医師）を
      本番の 名簿\ と 科別ツール\{救急科,形成外科} に置く（古い staff_YYYYMMDD.csv は消す）
   2. 名簿か Dr.JOY の所属履歴（名簿\所属履歴_YYYY.xlsx。中身のハッシュ＝.shozoku_sha）が前回から変わっていれば、活きている月フォルダ（今月以降・確定していない）の
      config/HTML/テンプレを新しい名簿で作り直す（month_setup.create。exe と提出物は触らない）
@@ -46,7 +46,7 @@ def main():
     os.makedirs(C.PROD_ROSTER_FULL, exist_ok=True)
     src = MS.newest_raw()
     if not src:
-        raise SystemExit("Downloads に Dr.JOY のエクスポート（staffs*.csv・500行以上）がありません")
+        raise SystemExit(f"Downloads に Dr.JOY のエクスポート（staffs*.csv・{C.SITE['roster_min_staffs']}行以上）がありません")
     # 1. staff_YYYYMMDD.csv（20261014: 職員コードの入った版は 管理ツール\名簿\ だけ。全職員が読む 名簿\ は職員コードを空に）
     dirs = [C.PROD_ROSTER_FULL, C.PROD_ROSTER] + [d for d in TOOL_DIRS if os.path.isdir(d)]
     stamp, n_all, n_kept, dropped, paths = MS.make(src, dirs, blank_code_dirs=dirs[1:])

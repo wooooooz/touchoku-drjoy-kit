@@ -40,8 +40,8 @@ import contract as C          # noqa: E402
 
 PATTERN_OFF = "勤務なし（院外研修中）"
 PATTERN_STD = "月～金 8:30-17:15"           # 全角の「～」（Dr.JOY の名前どおり）
-DRJOY_DIR = r"C:\tools\touchoku\drjoy"
-TEMPLATE = r"C:\tools\touchoku\drjoy_import\work-schedule_v3.xlsx"
+DRJOY_DIR = os.path.join(C.ROOT, "drjoy")          # the kit's drjoy\
+TEMPLATE = C.SITE["drjoy_template"] or os.path.join(C.ROOT, "drjoy_import", "work-schedule_v3.xlsx")
 DATA_ROW = 16                               # ひな形の実データの開始行（11〜15行目は記入例＝消す）
 LOCAL = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Touchoku")
 STATE_PATH = os.path.join(LOCAL, "week_pattern_state.json")

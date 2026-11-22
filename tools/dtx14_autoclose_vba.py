@@ -33,14 +33,17 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import contract as C          # noqa: E402
 
 MODULE = "modTouchokuAutoClose"
 MARK = "Touchoku_ScheduleClose"
-VERSION = "TouchokuAutoCloseVer 20261025a"   # 印が変われば入れ替える（「〜」は VBA の CP932 に無く「?」に化けた）
+VERSION = "TouchokuAutoCloseVer 20261122a"   # 印が変われば入れ替える（「〜」は VBA の CP932 に無く「?」に化けた）
 # 印刷・PDF への書き出しを止めてよい人の Windows のログイン名（管理者 20261025: 管理者は正本から刷れる）
-PRINT_OK_USERS = ("user003",)
-CLOSE_AT = "14:55:00"
-QUIET_FROM, QUIET_TO = "14:55:00", "15:15:00"
+PRINT_OK_USERS = tuple(C.SITE["admin_logins"] or ())[:1]   # 管理者（data/site.json の admin_logins の最初の人）
+# 時刻は data/site.json の quiet_from・quiet_to（見本は 14:55〜15:15。毎日の反映の前後の余裕）
+QUIET_FROM, QUIET_TO = C.SITE["quiet_from"] + ":00", C.SITE["quiet_to"] + ":00"
+CLOSE_AT = QUIET_FROM
+PUBLIC_HINT = C.SITE["master_root"] + "\\公開用\\"   # 案内に出す公開用 PDF の場所
 
 MODULE_CODE = f'''Option Explicit
 ' 当直勤務表アプリの15時の自動書き込みと重ならないように、{CLOSE_AT[:5]} に保存して閉じる。20261010（管理者）
@@ -113,7 +116,7 @@ Public Sub Touchoku_PrintBlocked()
     On Error GoTo 0
     MsgBox "この当直勤務表（Excel の正本）からは、印刷と PDF への書き出しはできません。" & vbCrLf & vbCrLf & _
            "印刷・掲示板・配布には、公開用の PDF を使ってください。" & vbCrLf & _
-           "  場所: 当直表チーム > 公開用 > " & ym & "病院当直勤務表.pdf" & vbCrLf & _
+           "  場所: {PUBLIC_HINT}" & ym & "病院当直勤務表.pdf" & vbCrLf & _
            "  （毎日15時に最新に書き直されます）", vbExclamation, "当直勤務表"
 End Sub
 '''

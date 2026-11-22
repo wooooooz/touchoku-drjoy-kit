@@ -29,7 +29,7 @@ FILE_NAME = "roster_editors.json"
 EXTRA = os.path.join(C.DATA, "roster_editors_extra.json")
 LEVELS = {"全体管理者": "全体", "所属管理者": "所属"}
 STATES = MS.STATES                # 有効・仮登録（ロック・削除は入れない。make_staff_csv と同じ）
-DOMAIN = "@example.ac.jp"
+DOMAIN = "@" + str(C.SITE["login_domain"]).lstrip("@")   # Dr.JOY のログインID の @ から後ろ（data/site.json の login_domain）
 
 
 def build(src, extra=None):

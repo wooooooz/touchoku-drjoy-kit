@@ -83,7 +83,11 @@ def main():
     ap.add_argument("--cc", default="")
     ap.add_argument("--subject", required=True)
     a = ap.parse_args()
-    body = sys.stdin.buffer.read().decode("utf-8-sig")
+    raw = sys.stdin.buffer.read()
+    try:                                  # PowerShell 7 sends UTF-8; cmd.exe sends the console code page (cp932)
+        body = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        body = raw.decode("cp932", errors="replace")
     try:
         send(a.to, a.subject, body, cc=a.cc)
     except MailNotConfigured as e:

@@ -35,12 +35,13 @@ import shutil
 import sys
 from collections import Counter, defaultdict
 
-sys.path.insert(0, r"C:\tools\touchoku\drjoy_import")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import openpyxl
-import dtx18_stats as A
+import dtx_common as A
 import interval_v2 as V
 
-TEMPLATE = r"C:\Users\user003\Downloads\work-schedule_v3.xlsx"
+import site_settings as S
+TEMPLATE = S.drjoy_template()      # Dr.JOY の取り込み用の雛形（data/site.json の drjoy_template）
 DATA_ROW = 16                      # ★実データの開始行
 LUNCH = ("12:00", "13:00")
 # ★当直明けでオフにする日の区分。
@@ -674,7 +675,9 @@ def write(out_path, rows):
 
 
 if __name__ == "__main__":
-    folder = sys.argv[1] if len(sys.argv) > 1 else r"C:\Users\user003\Desktop\R8.7月分"
+    if len(sys.argv) < 2:
+        raise SystemExit("使い方: python dtx14_to_drjoy_schedule.py <月フォルダ> [出力.xlsx]")
+    folder = sys.argv[1]
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(
         os.path.dirname(os.path.abspath(__file__)), "DrJOY勤務予定_当直.xlsx")
     build(folder, out)

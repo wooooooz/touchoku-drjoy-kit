@@ -1,7 +1,7 @@
 // drjoy-week-patterns.js  20261031
 // Read-only: open at0055 (週パターン) and save the list of week patterns the page fetches
 // (GET /api/dr/at/setting/get_list_basic_schedule_pattern?getAllFlag=true) as JSON.
-// Used by Touchoku_app\tools\week_pattern.py to find "<氏名>_自動登録" (patterns made from 兼業申請 on 2026-07-17).
+// Used by tools\week_pattern.py (optional feature extras/shozoku_notice) to find "<氏名>_自動登録" (patterns made from 兼業申請 on 2026-07-17).
 // Nothing in Dr.JOY is changed.
 //
 // Usage:  node drjoy-week-patterns.js --out <json> [--headless]

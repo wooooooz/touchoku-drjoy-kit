@@ -26,7 +26,7 @@ PDF の作業用の写し（人別シートにログインIDと職員コード�
   - 正本を途中で書き換えない。dtx14_fill.run_master がローカルの写しに全部書いて読み戻しの突合 ✅ のときだけ差し替える。
     書いている間に正本が Excel で開かれた／更新された（mtime・大きさが変わった）ら差し替えない（guard）。
   - 失敗（月の書き込み・PDF・交代記録・本番の共有やログに届かない）と正本の競合コピーは、最後に1通だけ
-    user003@example.ac.jp へ警報メール（SMTP。mail_send.py・設定は mail_settings.json）。
+    管理者（ALERT_TO）へ警報メール（SMTP。mail_send.py・設定は mail_settings.json）。
     （当初は「件名に ※自動送信 を付けない＝振り分けで埋もれないように」としていたが、管理者が 20261012・20261020 に
     撤回した＝受信トレイのほうが埋もれる。いまは管理者だけ宛ての自動メールにはすべて付ける。下の 20261020 を参照）
     送信は ALERT_SENDER を差し替えればテストで止められる。メールを送れなくても（設定が無いときも）ログに残して落ちない。
@@ -74,7 +74,7 @@ PDF の作業用の写し（人別シートにログインIDと職員コード�
   - send_mail に cc（省略可）を足した。
 
 20261020（管理者: 管理者だけ宛ての自動メールの書式）:
-  - send_mail が宛先（To と CC）を見て、全員が管理者（user003 / admin）のときだけ
+  - send_mail が宛先（To と CC）を見て、全員が管理者（ADMIN_ADDRS）のときだけ
     件名の末尾に「 ※自動送信」（付いていなければ）・本文の最後の行に「問い合わせ先: 当直勤務表の担当」を付ける。
     対象 = 【警報】15時の反映・【警報】所属の変更メールを送れませんでした・【お知らせ】置き場を作りました・
     kotai_record の見張りの【警報】。事務へのお知らせ（CLERK_TO）と所属の変更メール（事務担当宛て・cc つき）は変えない。
@@ -86,7 +86,7 @@ PDF の作業用の写し（人別シートにログインIDと職員コード�
   公開用 PDF の Teams のリンク（teams_links）。事務へのお知らせは CLERK_TO が空なら送らない（既定は空）。
 
 usage: python -X utf8 tools\\dtx14_daily_sync.py [--dry-run] [--no-fill] [--month 2026-11 ...]
-起動: tools\\dtx14_daily_sync.bat（タスク スケジューラ「当直勤務表_DTX14反映」毎日 15:00・管理者の PC）
+起動: タスク スケジューラ「Touchoku_DTX14_sync」毎日 15:00・管理者の PC（tools\\Register-TouchokuTasks.ps1 で登録）。手で流すときは tools\\dtx14_daily_sync.bat
 """
 import argparse
 import calendar
@@ -114,11 +114,11 @@ def has_extra(name):
 # Teams chat links on the public PDF are optional (20261122): without tools/pdf_links.py the PDF is published plainly, with no warning.
 HAS_PDF_LINKS = has_extra("pdf_links")
 
-MASTER_ROOT = r"\\fileserver\share$\当直表"   # 当直表（Excel）の正本と公開用 PDF を置く共有フォルダ（ふつうのファイル共有）
+MASTER_ROOT = C.SITE["master_root"]           # 当直表（Excel）の正本と公開用 PDF を置く共有フォルダ（data/site.json）
 DTX_ROOT = os.path.join(MASTER_ROOT, "当直勤務表_正本")
 PUBLIC_DIR = os.path.join(MASTER_ROOT, "公開用")
-PROD_ROOT = r"\\fileserver\share$\00_DrJOY\当直勤務表"
-SYNC_FROM = (2026, 11)                     # この月から DTX14 へ書く（10月は予行）
+PROD_ROOT = C.PROD_ROOT                    # 本番の共有（data/site.json の prod_root）
+SYNC_FROM = C.START_MONTH                  # この月から DTX14 へ書く（data/site.json の start_month）
 HISTORY = "_上書き履歴"
 KEEP_HISTORY = 14
 LOCK_WAIT = (12, 300)                      # 回数, 秒
@@ -131,18 +131,16 @@ STOP_NAME = "STOP_DTX14_SYNC.txt"          # これがあれば DTX14 に書か�
 SHARE_LOG = os.path.join(ADMIN_DIR, "log", "dtx14_daily_sync.log")
 LOCAL_LOG = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Touchoku", "log",
                          "dtx14_daily_sync.log")
-ALERT_TO = "user003@example.ac.jp"
-# 事務へのお知らせの宛先（自分で直せることだけ。管理者 20260925）。空なら事務には送らない（20261122: 公開版の既定は空）。
-# 例: CLERK_TO = ["user004@example.ac.jp", "user005@example.ac.jp"]
-CLERK_TO = []
+ALERT_TO = C.SITE["alert_to"]               # 管理者への警報の宛先（data/site.json）
+# 事務へのお知らせの宛先（自分で直せることだけ。管理者 20260925）。空なら事務には送らない（data/site.json の clerk_to。既定は空）
+CLERK_TO = list(C.SITE["clerk_to"] or [])
 CONFLICT_WITHIN = 72 * 3600                # 競合コピーとみなす新しさ（秒。20260926: 24 → 72 時間＝週末をまたいでも気づく）
 # 正本の名前（空白を除く）のあとに付く競合コピーの印: -PC名（同期ソフト・Office。-PC名-2 も）／-コピー（エクスプローラー）／(1)
 CONFLICT_RE = re.compile(r"(?:-(?:コピー|copy|Copy)|-[A-Za-z0-9][A-Za-z0-9_-]*|\(\d+\)|（\d+）)(?:\(\d+\)|（\d+）)?")
 
 _STATE = {"share_err": None, "run": [],  # 共有のログに書けなかった理由／この回のログ（メールの本文に使う）
           "clerk": [],                     # 事務へのお知らせ [((年, 月), やさしい文)]（20260925）
-          "dtx_hits": {},                  # dtx_file が見つけた正本の名前の候補 {(年, 月): [パス]}
-          "root_warn": []}                 # check_roots が見つけた警告（失敗ではないもの）
+          "dtx_hits": {}}                  # dtx_file が見つけた正本の名前の候補 {(年, 月): [パス]}
 
 
 def clerk_note(y, m, text):
@@ -947,7 +945,7 @@ def toban_warnings(months):
     return out
 
 
-ADMIN_ADDRS = {"user003@example.ac.jp", "admin@example.ac.jp"}   # 管理者の普段使いのアカウント（同じ1つのアカウントの別名）
+ADMIN_ADDRS = {str(x).strip().lower() for x in (C.SITE["admin_addrs"] or [])}   # 管理者のアドレス（別名も。data/site.json）
 AUTO_TAG = " ※自動送信"
 CONTACT_LINE = "問い合わせ先: 当直勤務表の担当"
 
@@ -958,7 +956,7 @@ def _addrs(s):
 
 
 def admin_only(to, cc=None):
-    """True when every recipient (To and CC) is 管理者 (user003 / admin)."""
+    """True when every recipient (To and CC) is 管理者 (ADMIN_ADDRS)."""
     rs = _addrs(to) + _addrs(cc)
     return bool(rs) and all(r in ADMIN_ADDRS for r in rs)
 
@@ -984,6 +982,11 @@ def send_mail(to, subject, body, cc=None):
 
 
 ALERT_SENDER = send_mail                    # テストでは差し替える（本物のメールを送らない）
+
+
+def mail_off(e):
+    """送れなかった理由が「メールを使わない設定（mail_settings.json の smtp_host が空）」か（20261122。失敗として扱わない）。"""
+    return type(e).__name__ == "MailNotConfigured"
 
 
 def send_cc(to, subject, body, cc=None):
@@ -1102,6 +1105,9 @@ def notify(failed, warn, notes, dry):
         log(f"  警報メールを送った: {ALERT_TO}『{subject}』")
         return "警報メール送信済み"
     except Exception as e:
+        if mail_off(e):
+            log("  警報メールは送らない（メールの設定がありません: tools/mail_settings.json）")
+            return "メールなし（設定なし）"
         log(f"  ✗ 警報メールを送れない: {type(e).__name__}: {e}")
         return "警報メール送信失敗"
 
@@ -1138,6 +1144,9 @@ def clerk_notify(items, dry):
         log(f"  事務へのお知らせを送った: {'; '.join(CLERK_TO)}『{subject}』")
         return "事務へのお知らせ送信済み"
     except Exception as e:
+        if mail_off(e):
+            log("  事務へのお知らせは送らない（メールの設定がありません）")
+            return ""
         log(f"  ✗ 事務へのお知らせを送れない: {type(e).__name__}: {e}")
         return "事務へのお知らせ送信失敗"
 
@@ -1255,7 +1264,7 @@ def maybe_new_month(dry, today=None):
                 ALERT_SENDER(to, subject, body, cc=cc)
                 log(f"  置き場のお知らせを送った: {to}{f'（cc {cc}）' if cc else ''}『{subject}』")
             except Exception as e:
-                log(f"  ✗ お知らせのメールを送れない: {e}")
+                log("  お知らせのメールは送らない（メールの設定がありません）" if mail_off(e) else f"  ✗ お知らせのメールを送れない: {e}")
         if failed_here:
             continue                                  # 失敗として載せた（作れない日は毎日）
         try:
@@ -1278,7 +1287,6 @@ def main():
     months = [tuple(int(x) for x in s.split("-")) for s in a.month] if a.month else months_window()
     daily = not a.month                          # タスクの本番の回（--month なし）だけ毎日の見回りをする（20260926）
     _STATE["share_err"], _STATE["run"], _STATE["clerk"], _STATE["dtx_hits"] = None, [], [], {}
-    _STATE["root_warn"] = []
     log(f"=== 開始 対象 {['%d-%02d' % ym for ym in months]}{'（dry-run）' if a.dry_run else ''}")
     failed = []                                  # 失敗したこと（最後の行に書く・警報メール）
     warn, notes = [], []                         # 競合コピー（メールする）／停止スイッチ（メールの本文に添える）
@@ -1286,10 +1294,6 @@ def main():
         for msg in check_roots():
             log(f"  ✗ {msg}")
             failed.append(msg)
-        for msg in _STATE["root_warn"]:          # 届くが気になること（失敗ではない）
-            log(f"  ⚠ {msg}")
-            if msg not in warn:
-                warn.append(msg)
         # 当直交代申請.xlsx の承認を読んで交代記録を更新する。DTX14 に書く前に（今日の承認を今日反映。管理者 20260924）
         if daily and not a.dry_run:
             if has_extra("excel_speed"):      # 遅ければ Windows 入力エクスペリエンスを再起動（20261028。追加機能 extras/excel_speed）

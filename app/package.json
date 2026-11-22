@@ -26,8 +26,7 @@
     },
     "directories": {
       "output": "release"
-    },
-    "electronDist": "electron-dist"
+    }
   },
   "devDependencies": {
     "electron": "42.5.0",

@@ -54,57 +54,6 @@ def read_fixed_members(config_path):
         return None
 
 
-NAIKA_IPPAN = "内科"
-NAIKA_IPPAN_FILE = os.path.join(C.DATA, "naika_ippan_members.json")
-
-
-def ingai_logins(year, month):
-    """その月（無ければ前の月）の共有マスターで、どこかの「貴科リスト」で院外研修専従になっている医師のログイン（小文字）。"""
-    import master_store as MS
-    out = set()
-    for y, m in ((year, month), (year - 1, 12) if month == 1 else (year, month - 1)):
-        try:
-            mst = MS.load(MS.master_path(C.prod_month_dir(y, m), y, m), y, m)
-        except Exception:
-            continue
-        got = {str(x.get("login") or "").lower() for e in (mst.get("depts") or {}).values()
-               for x in e.get("roster") or [] if C.work_of(x) == "ingai"}
-        if any((e.get("roster") or []) for e in (mst.get("depts") or {}).values()):
-            return got                            # その月に名簿があれば、その月の区分で決める
-        out |= got
-    return out
-
-
-def naika_ippan_members(roster, dept_map, year, month, log=print, named=None, ingai=None):
-    """内科の初期メンバー [{login, name}]（管理者 20261031）。
-    専攻医 = 内科の所属（dept_map の4科）に当たる専攻医の全員から、院外研修専従を除く。
-    教員・大学院生 = data/naika_ippan_members.json に名指しした人（R8.9〜11 に内科の当直に入った人）だけ。
-    初期研とその他の職位は入れない。"""
-    pats, _ranks = C.dept_map_entry(dept_map.get(NAIKA_IPPAN))
-    if named is None:
-        with open(NAIKA_IPPAN_FILE, encoding="utf-8-sig") as f:
-            named = {str(x["login"]).lower() for x in json.load(f).get("members") or []}
-    ingai = ingai_logins(year, month) if ingai is None else ingai
-    out, n_sen, n_named, n_ingai = [], 0, 0, 0
-    for r in roster:
-        if not r.get("doctor", True) or not any(t and t in (r.get("dept") or "") for t in pats):
-            continue
-        lg = str(r.get("login") or "").lower()
-        rank = C.rank_of(r.get("title"))
-        if rank == "専":
-            if lg in ingai:
-                n_ingai += 1
-                continue
-            n_sen += 1
-        elif rank in ("教", "研") and lg in named:
-            n_named += 1
-        else:
-            continue
-        out.append({"login": r["login"], "name": r.get("name") or ""})
-    log(f"  内科の初期メンバー: 専攻医 {n_sen} 名（院外研修専従 {n_ingai} 名を除く）＋ 教員・大学院生 {n_named} 名")
-    return out
-
-
 def build_config(year, month, deadline, staffs_path, kikan_path=None, log=print, prev_fixed=None, history_dir=None):
     """当月設定（config/current.json の中身）を作って返す。書かない（書くのは write_config）。
     log = 経過と ⚠ の出し先（month_setup は自分のログへ流す＝成功したときも ⚠ が見える。20260925）。
@@ -165,12 +114,16 @@ def build_config(year, month, deadline, staffs_path, kikan_path=None, log=print,
         else:
             log(f"  ⚠ 管理当直の名簿が読めない（{e}）→ 管理当直の初期メンバーなし（①の検索で足せる）")
 
-    # 内科（管理者 20261031）: 初期メンバー = 4科の専攻医（院外研修専従を除く）＋ R8.9〜11 に内科の当直に入った教員・大学院生
-    #   （data/naika_ippan_members.json）。以前は4科の医師を職位を問わず全員入れていた（59人）。ほかの人は診療科が検索欄から足す
+    # 内科（ファースト）の初期メンバーの決まりは追加機能（extras/naika_members。20261122）。無ければ所属パターンの全員
     try:
-        fixed[NAIKA_IPPAN] = naika_ippan_members(roster, dept_map, year, month, log)
-    except Exception as e:                       # 作れなくても月は作る（従来どおり所属パターンの全員が初期メンバー）
-        log(f"  ⚠ 内科の初期メンバーを作れない（{type(e).__name__}: {e}）→ 4科の医師全員のまま")
+        import naika_members as NK
+    except ImportError:
+        NK = None
+    if NK is not None:
+        try:
+            fixed[NK.OWNER] = NK.members(roster, dept_map, year, month, log)
+        except Exception as e:                   # 作れなくても月は作る（従来どおり所属パターンの全員が初期メンバー）
+            log(f"  ⚠ {NK.OWNER}の初期メンバーを作れない（{type(e).__name__}: {e}）→ 所属パターンの全員のまま")
 
     return {
         "version": "1", "schema": "hospital.duty-config/1",

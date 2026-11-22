@@ -48,12 +48,12 @@ HISTORY_DIR = os.path.join(C.PROD_ADMIN, "所属履歴")   # テストでは差�
 STAFFS = None                               # 今日の所属を読む staff CSV（None=最新の staff_*.csv。テストでは差し替える）
 TODAY = None                                # 「今日」（None=本当の今日。テストでは日付を固定する。20261028）
 HISTORY_GLOB = "所属履歴_*.xlsx"
-EXCLUDE_OWNERS = ("集中治療室", "内科", "管理当直", "内科C 初期研")
-NON_DUTY_DEPTS = ("リハビリテーション部", "病理診断科", "医療安全", "研修管理室", "所属未分類")
+EXCLUDE_OWNERS = tuple(C.SITE["shozoku_exclude_owners"] or ())   # 所属の申告にならない提出単位（data/site.json）
+NON_DUTY_DEPTS = tuple(C.SITE["non_duty_depts"] or ())           # 当直をしない部署（data/site.json）
 EXCLUDE_RANKS = ("初",)
 # 本番の最初の月。これより前の月（R8.10 など）は予行で、「前の月」として区分の引き継ぎ・比べに使わない
 # （管理者 20260927: 10月フォルダは試しに使う。dtx14_daily_sync.SYNC_FROM と同じ月）
-REAL_FROM = (2026, 11)
+REAL_FROM = C.START_MONTH          # data/site.json の start_month
 _SEG_SPLIT = re.compile(r"[/／、]")
 
 

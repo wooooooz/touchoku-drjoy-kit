@@ -114,7 +114,7 @@ def main():
         if os.path.isfile(helper):
             put(helper, os.path.join(C.PROD_MASTER, "touchoku_xlsx.exe"))
         else:
-            print(f"  ⚠ ヘルパーがありません（build_kyukyu_exe.bat で作る）: {helper}")
+            print(f"  ⚠ ヘルパーがありません（tools\\build_exe.bat で作る）: {helper}")
     if "months" in what:
         # 20260925: 活きている月フォルダ（R8年N月）へ、_本体\ の起動係・アプリの zip・版を配る
         import month_setup as MS
@@ -137,13 +137,19 @@ def main():
     if "tools" in what:
         print("■ 科別ツール")
         for dept, exe in (("救急科", "救急元表ツール.exe"), ("形成外科", "形成外科当直表ツール.exe")):
+            if not os.path.isfile(os.path.join(C.ROOT, "dist", exe)):   # 科別ツールは公開版に入っていない（20261122）
+                print(f"  ⚠ {exe} がありません（公開版には科別ツールは入っていません）")
+                continue
             put(os.path.join(C.ROOT, "dist", exe), os.path.join(C.PROD_TOOLS, dept, exe))
             rd = os.path.join(DIST_DIR, f"_お読みください_{dept}.txt")
             if os.path.isfile(rd):
                 put(rd, os.path.join(C.PROD_TOOLS, dept, "_お読みください.txt"))
     if "admin" in what:
         print("■ 管理ツール")
-        put(os.path.join(C.ROOT, "dist", "当直勤務表管理ツール.exe"), os.path.join(C.PROD_ADMIN, "当直勤務表管理ツール.exe"))
+        src = os.path.join(C.ROOT, "dist", "当直勤務表管理ツール.exe")
+        if not os.path.isfile(src):                    # tools\build_exe.bat が作る名前（20261122）
+            src = os.path.join(C.ROOT, "dist", "admin_tool.exe")
+        put(src, os.path.join(C.PROD_ADMIN, "当直勤務表管理ツール.exe"))
         rd = os.path.join(DIST_DIR, "_お読みください_管理ツール.txt")
         if os.path.isfile(rd):
             put(rd, os.path.join(C.PROD_ADMIN, "_お読みください.txt"))

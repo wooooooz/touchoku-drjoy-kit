@@ -432,7 +432,7 @@ def send(to, subject, body, cc):
 
 
 SYSTEM_BY = {"unreg_rebind"}                    # 人でない保存（名簿外の付け替え）
-ADMINS_FALLBACK = {"user003", "user004"}
+ADMINS_FALLBACK = {str(x).lower() for x in (C.SITE["admin_logins"] or [])}   # data/site.json
 
 
 def load_admins():

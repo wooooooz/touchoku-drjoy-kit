@@ -28,10 +28,56 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if getattr(sys, "frozen", False):          # PyInstaller の exe: data/ は同梱先（_MEIPASS）から読む（20260904）
     ROOT = getattr(sys, "_MEIPASS", ROOT)
 
+# 病院ごとに変える値（data/site.json。20261122）。exe では作ったときに同梱した data/site.json を読む
+SITE_DEFAULTS = {
+    "prod_root": r"\\fileserver\share$\00_DrJOY\当直勤務表",
+    "master_root": r"\\fileserver\share$\当直表",
+    "drjoy_share": "",
+    "login_domain": "example.ac.jp",
+    "ad_domain": "EXAMPLE",
+    "admin_logins": [],
+    "alert_to": "",
+    "admin_addrs": [],
+    "clerk_to": [],
+    "start_month": "2026-11",
+    "deadline_day": 20,
+    "deadline_time": "12:00",
+    "quiet_from": "14:55",
+    "quiet_to": "15:15",
+    "roster_min_doctors": 20,
+    "roster_min_staffs": 50,
+    "drjoy_template": "",
+    "shozoku_exclude_owners": [],
+    "non_duty_depts": [],
+}
+
+
+def load_site(path=None):
+    """data/site.json → dict（無い項目は SITE_DEFAULTS）。ファイルが無ければ既定のまま。"""
+    out = dict(SITE_DEFAULTS)
+    try:
+        with open(path or os.path.join(ROOT, "data", "site.json"), encoding="utf-8-sig") as f:
+            out.update({k: v for k, v in json.load(f).items() if not k.startswith("_")})
+    except FileNotFoundError:
+        pass
+    return out
+
+
+SITE = load_site()
+
+
+def site_month(key="start_month"):
+    """'2026-11' → (2026, 11)。"""
+    y, m = str(SITE[key]).split("-")
+    return int(y), int(m)
+
+
+START_MONTH = site_month()        # アプリで当直勤務表を作り始めた月（これより前の月は書かない・試験扱い）
+
 # 本番共有（ユーザー決定 2026-09-09。月ごとにフォルダを分ける＝10月と11月が同時に活きる期間があるため）
 #   当直勤務表\_本体\ 原本exe ／ 名簿\ staff_YYYYMMDD.csv＋院外研修期間表 ／ 科別ツール\ ／ 管理ツール\ ／
 #   R8年N月\ 当直勤務表入力_R8年N月.exe・config\・提出\・集約\・テンプレ\・HTML（tools/month_setup.py が作る）
-PROD_ROOT = r"\\fileserver\share$\00_DrJOY\当直勤務表"
+PROD_ROOT = SITE["prod_root"]
 PROD_MASTER = os.path.join(PROD_ROOT, "_本体")
 PROD_ROSTER = os.path.join(PROD_ROOT, "名簿")
 PROD_TOOLS = os.path.join(PROD_ROOT, "科別ツール")
@@ -175,7 +221,7 @@ def newest_staffs(extra_dirs=()):
     """名簿の既定（20260909 ユーザー指示）:
       1) 当直アプリ用に絞った staff_YYYYMMDD.csv（職業=医師。make_staff_csv.py が作る）を
          extra_dirs → 本番の 名簿\（UNC）→ Downloads の順に探し、最新（更新日時）を使う
-      2) 無ければ Dr.JOY の生のエクスポート staffs*.csv（500行以上）の最新
+      2) 無ければ Dr.JOY の生のエクスポート staffs*.csv（data/site.json の roster_min_staffs 行以上）の最新
       3) それも無ければ従来の固定パス"""
     import glob
     home = os.path.expanduser("~")
@@ -202,8 +248,9 @@ def newest_staffs(extra_dirs=()):
 
     # 20261015: 職員コードの入った 管理ツール\名簿\ を先に（同じ日に 名簿\ にも置くので、更新日時の比べだけだと
     #   職員コードが空の写しを選ぶことがある）。読めない PC では glob が空になって次へ進む
-    return (pick("staff_????????.csv", 200, exact=r"staff_\d{8}\.csv", only=list(extra_dirs) + [PROD_ROSTER_FULL])
-            or pick("staff_????????.csv", 200, exact=r"staff_\d{8}\.csv") or pick("staffs*.csv", 500)
+    n_doc, n_raw = int(SITE["roster_min_doctors"]), int(SITE["roster_min_staffs"])   # 最低の行数（data/site.json。20261122）
+    return (pick("staff_????????.csv", n_doc, exact=r"staff_\d{8}\.csv", only=list(extra_dirs) + [PROD_ROSTER_FULL])
+            or pick("staff_????????.csv", n_doc, exact=r"staff_\d{8}\.csv") or pick("staffs*.csv", n_raw)
             or os.path.join(home, "Downloads", "staffs (65).csv"))
 
 

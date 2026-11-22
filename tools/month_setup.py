@@ -293,7 +293,7 @@ def create(year, month, deadline=None, force_exe=False, log=print, warnings=None
         raise SystemExit(f"本体の原本がありません: {C.PROD_MASTER}（deploy_prod.py --what master で置く）")
     helper = helper_master()
     if not helper:
-        raise SystemExit(f"{EXE_HELPER} がありません（build_kyukyu_exe.bat でビルドし、_本体\\ へ置いてください）")
+        raise SystemExit(f"{EXE_HELPER} がありません（tools\\build_exe.bat でビルドし、deploy_prod.py --what master で _本体\\ へ置いてください）")
     staffs = C.newest_staffs()
     if not os.path.isfile(staffs):
         raise SystemExit("名簿（staff_YYYYMMDD.csv）が見つかりません")

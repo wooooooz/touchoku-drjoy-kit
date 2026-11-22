@@ -36,10 +36,12 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
-DUTY_ROOT = r"\\fileserver\share$\00_DrJOY\当直勤務表"
-DTX_ROOT = r"\\fileserver\share$\当直表\当直勤務表_正本"   # the shared folder that holds DTX14 (same as dtx14_daily_sync.DTX_ROOT)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import site_settings as S   # noqa: E402  data/site.json
+DUTY_ROOT = S.get("prod_root", r"\\fileserver\share$\00_DrJOY\当直勤務表")
+DTX_ROOT = os.path.join(S.get("master_root", r"\\fileserver\share$\当直表"), "当直勤務表_正本")   # same as dtx14_daily_sync.DTX_ROOT
 SHEET = "当直表 ファースト"
-APP_FROM = (2026, 11)   # first month whose DTX14 the duty-roster app writes (SYNC_FROM; same as drjoy_kotai_sync.MIN_MONTH)
+APP_FROM = S.start_month()   # first month whose DTX14 the duty-roster app writes (= dtx14_daily_sync.SYNC_FROM)
 
 
 def out_of_scope(y, m):

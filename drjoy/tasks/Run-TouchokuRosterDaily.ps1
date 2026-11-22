@@ -24,7 +24,9 @@
 #      A failure here only adds a line to the alert; steps 1 and 3 are not
 #      affected; roster_refresh.py then runs on the previous day's file
 #      (管理者の決定 2026-09-27, requested by the 当直勤務表アプリ session).
-#   4. Normal: log only. Any problem: one mail to user003@example.ac.jp.
+#   4. Normal: log only. Any problem: one mail to alert_to of data\site.json.
+#   Paths and the mail address come from <TouchokuDir>\data\site.json (prod_root, drjoy_share, alert_to,
+#   roster_min_staffs) unless given as parameters. TouchokuDir defaults to the kit folder two levels up.
 #
 #   pwsh -File .\Run-TouchokuRosterDaily.ps1                         normal run
 #   pwsh -File .\Run-TouchokuRosterDaily.ps1 -NoMail                 print the mail instead of sending
@@ -37,12 +39,12 @@ param(
     [switch]$NoMail,
     [switch]$DepartmentHistoryOnly,
     [datetime]$Today = (Get-Date),
-    [string]$To = 'user003@example.ac.jp',
+    [string]$To = '',
     [string]$LogDir = (Join-Path $PSScriptRoot '..\logs'),
-    [string]$TouchokuDir = 'C:\tools\touchoku',
-    [string]$RosterDir = '\\fileserver\share$\00_DrJOY\当直勤務表\名簿',
-    [string]$HistoryDir = '\\fileserver\share$\00_DrJOY\当直勤務表\管理ツール\所属履歴',
-    [string]$ShareDir = '\\fileserver\share$\00_DrJOY\Dr.JOY管理ファイル',
+    [string]$TouchokuDir = (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent),
+    [string]$RosterDir = '',
+    [string]$HistoryDir = '',
+    [string]$ShareDir = '',
     [string]$Downloads = (Join-Path $env:USERPROFILE 'Downloads')
 )
 
@@ -53,6 +55,13 @@ try { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) } catch { }
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
+# Hospital settings (data\site.json, 2026-11-22). Parameters given on the command line win.
+$site = Get-Content -LiteralPath (Join-Path $TouchokuDir 'data\site.json') -Raw -Encoding utf8 | ConvertFrom-Json
+if (-not $To) { $To = [string]$site.alert_to }
+if (-not $RosterDir) { $RosterDir = Join-Path $site.prod_root '名簿' }
+if (-not $HistoryDir) { $HistoryDir = Join-Path $site.prod_root '管理ツール\所属履歴' }
+if (-not $ShareDir) { $ShareDir = [string]$site.drjoy_share }      # empty = do not copy the exports anywhere else
+$MinStaffRows = if ($site.roster_min_staffs) { [int]$site.roster_min_staffs } else { 50 }
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 $LogDir = (Resolve-Path $LogDir).Path
 $logPath = Join-Path $LogDir ("touchoku-roster_{0:yyyyMMdd}.log" -f (Get-Date))
@@ -63,12 +72,12 @@ function Write-Log([string]$Message) {
     Add-Content -LiteralPath $logPath -Value $line -Encoding utf8BOM
 }
 
-# Newest staffs*.csv with at least 500 lines, the same rule as the consumers.
+# Newest staffs*.csv with at least roster_min_staffs lines, the same rule as the consumers.
 function Get-NewestStaffs {
     $cp932 = [Text.Encoding]::GetEncoding(932)
     foreach ($f in Get-ChildItem -LiteralPath $Downloads -Filter 'staffs*.csv' -File | Sort-Object LastWriteTime -Descending) {
         $n = [IO.File]::ReadAllLines($f.FullName, $cp932).Count
-        if ($n -ge 500) { return [pscustomobject]@{ File = $f; Lines = $n } }
+        if ($n -ge $MinStaffRows) { return [pscustomobject]@{ File = $f; Lines = $n } }
     }
     return $null
 }
@@ -111,12 +120,12 @@ function Update-DepartmentHistory {
             if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue; Write-Log "  removed old $old" }
             $summary.Add("所属履歴: $target（$rows 行、見出し込み）")
             # Also to the shared Dr.JOY management folder under Dr.JOY's own name (2026-09-28).
-            try {
+            if ($ShareDir) { try {
                 $shared = Copy-Swap $src $ShareDir (Split-Path $src -Leaf)
                 $summary.Add("共有フォルダ: $shared")
             } catch {
                 $problems.Add("スタッフ所属履歴 $y 年を共有フォルダ（$ShareDir）に置けませんでした（前日の分がそのまま残っています）: $($_.Exception.Message)")
-            }
+            } }
             Remove-Item -LiteralPath $src -Force -ErrorAction SilentlyContinue
         } catch {
             $script:historyFailed = $true
@@ -152,16 +161,16 @@ if (-not $DepartmentHistoryOnly) {
         $diffText = if ($null -eq $diff) { '' } else { '（前回 {0} 行から {1:+0;-0;±0}）' -f $previous.Lines, $diff }
         $summary.Add("エクスポート: $($current.File.Name) $($current.Lines) 行$diffText")
         # Also to the shared Dr.JOY management folder as staffs.csv, overwritten daily (2026-09-28).
-        try {
+        if ($ShareDir) { try {
             $shared = Copy-Swap $current.File.FullName $ShareDir 'staffs.csv'
             $summary.Add("共有フォルダ: $shared")
         } catch {
             $problems.Add("スタッフ一覧を共有フォルダ（$ShareDir）に staffs.csv として置けませんでした（前日の分がそのまま残っています。名簿の更新には影響しません）: $($_.Exception.Message)")
-        }
+        } }
     } else {
         $detail = ($exportOut | Where-Object { $_ -match 'ERROR:|NG:|Not logged in|timed out' } | Select-Object -Last 2) -join ' / '
         if ($exportOut -match 'Not logged in') {
-            $problems.Add("Dr.JOY のセッションが切れていて、スタッフ一覧をエクスポートできませんでした。見える端末で pwsh -File C:\tools\touchoku\drjoy\Export-DrJoyStaff.ps1 を実行し、開いた Chrome でログインしてください（ログイン状態を保存(3ヶ月間) にチェック）。ログインするとそのままエクスポートまで進みます。")
+            $problems.Add("Dr.JOY のセッションが切れていて、スタッフ一覧をエクスポートできませんでした。見える端末で pwsh -File $TouchokuDir\drjoy\Export-DrJoyStaff.ps1 を実行し、開いた Chrome でログインしてください（ログイン状態を保存(3ヶ月間) にチェック）。ログインするとそのままエクスポートまで進みます。")
         } elseif ($exportCode -eq 3) {
             $problems.Add("エクスポートした CSV が検査で不合格でした（rejected-staffs-*.csv として保存。下流には拾われません）。at0006 の絞り込みを確かめてください。$detail")
         } else {
@@ -193,7 +202,7 @@ if (-not $DepartmentHistoryOnly) {
     if ($refreshCode -eq 0) {
         $summary.Add((($refreshOut | Where-Object { $_ -match '^(名簿|作り直し|注意|活きている)' }) -join ' / '))
     } else {
-        $problems.Add("roster_refresh.py が失敗しました（終了コード $refreshCode）。本番共有 \\fileserver\share$\00_DrJOY\当直勤務表 に届かないときは職場ネットワークを確かめてください。出力: " + (($refreshOut | Select-Object -Last 3) -join ' / '))
+        $problems.Add("roster_refresh.py が失敗しました（終了コード $refreshCode）。本番共有 $($site.prod_root) に届かないときは職場ネットワークを確かめてください。出力: " + (($refreshOut | Select-Object -Last 3) -join ' / '))
     }
 } else {
     Update-DepartmentHistory
@@ -218,7 +227,7 @@ $body = @(
     $summary | ForEach-Object { "- $_" }
     ''
     "ログ: $logPath"
-    '手で走らせ直すときは: pwsh -File C:\tools\touchoku\drjoy\tasks\Run-TouchokuRosterDaily.ps1（所属履歴だけなら -DepartmentHistoryOnly）'
+    "手で走らせ直すときは: pwsh -File $TouchokuDir\drjoy\tasks\Run-TouchokuRosterDaily.ps1（所属履歴だけなら -DepartmentHistoryOnly）"
     ''
     '問い合わせ先: 当直勤務表の担当'
 ) -join "`r`n"

@@ -76,7 +76,12 @@ function Send-SmtpMail([string]$To, [string]$Subject, [string]$Body,
 # automatic mail; -Contact names who to ask, at the end of the body.
 function Send-AlertMail([string]$To, [string]$Subject, [string]$Body, [switch]$NoMail, [string]$Contact) {
     $tag = '※自動送信'
-    if ($To -match 'user003@|admin@' -and $Subject -notmatch [regex]::Escape($tag)) { $Subject = "$Subject $tag" }
+    # same rule as the Python side: only when every recipient is an administrator (admin_addrs in data\site.json)
+    $admins = @()
+    try { $admins = @((Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\data\site.json') -Raw -Encoding utf8 | ConvertFrom-Json).admin_addrs | ForEach-Object { "$_".ToLower() }) } catch { }
+    $rcpt = @($To -split '[;,]' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
+    $adminOnly = $rcpt.Count -gt 0 -and -not ($rcpt | Where-Object { $admins -notcontains $_ })
+    if ($adminOnly -and $Subject -notmatch [regex]::Escape($tag)) { $Subject = "$Subject $tag" }
     if ($Contact) { $Body = "$Body`r`n`r`n問い合わせ先: $Contact の担当" }
     if ($NoMail) {
         Write-TaskLog "mail (not sent, -NoMail): $Subject"

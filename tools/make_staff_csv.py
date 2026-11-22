@@ -13,7 +13,7 @@
 
 usage:
   python -X utf8 tools\\make_staff_csv.py [--src "staffs (81).csv"] [--out DIR ...]
-    --src 省略 = Downloads の最新 staffs*.csv（500行以上）
+    --src 省略 = Downloads の最新 staffs*.csv（data/site.json の roster_min_staffs 行以上）
     --out 省略 = 本番共有の 名簿\\ フォルダ（無ければ Downloads）。複数指定可
 """
 import argparse
@@ -38,7 +38,7 @@ def newest_raw():
     cands = []
     for f in glob.glob(os.path.join(os.path.expanduser("~"), "Downloads", "staffs*.csv")):
         with open(f, "rb") as fh:
-            if sum(1 for _ in fh) >= 500:
+            if sum(1 for _ in fh) >= int(C.SITE["roster_min_staffs"]):
                 cands.append((os.path.getmtime(f), f))
     return max(cands)[1] if cands else None
 

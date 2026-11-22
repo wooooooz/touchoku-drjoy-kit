@@ -152,18 +152,19 @@ def locked(path):
     return os.path.exists(os.path.join(os.path.dirname(path), "~$" + os.path.basename(path)))
 
 
-QUIET_FROM, QUIET_TO = dt.time(14, 55), dt.time(15, 15)   # 15時の反映（管理者の PC・2分かからない）＋ 余裕（20261010）
+# 毎日の反映（管理者の PC・2分かからない）の前後の余裕（20261010）。data/site.json の quiet_from・quiet_to
+QUIET_FROM, QUIET_TO = (dt.time(*map(int, C.SITE[k].split(":"))) for k in ("quiet_from", "quiet_to"))
 
 
 def in_quiet_window(now=None):
-    """14:55〜15:15 か（この間は正本へ書かない）。"""
+    """QUIET_FROM〜QUIET_TO か（この間は正本へ書かない）。"""
     t = (now or dt.datetime.now()).time()
     return QUIET_FROM <= t < QUIET_TO
 
 
-QUIET_MESSAGE = ("いまは 14時55分〜15時15分 なので取り込めません。\n"
-                 "この時間は、15時の自動処理が同じ当直勤務表（DTX14）に書き込んでいます。\n"
-                 "15時15分を過ぎてから、もう一度「取り込む」を押してください。")
+QUIET_MESSAGE = (f"いまは {QUIET_FROM:%H時%M分}〜{QUIET_TO:%H時%M分} なので取り込めません。\n"
+                 "この時間は、毎日の自動処理が同じ当直勤務表（DTX14）に書き込んでいます。\n"
+                 f"{QUIET_TO:%H時%M分}を過ぎてから、もう一度「取り込む」を押してください。")
 
 
 def is_official(path):

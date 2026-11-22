@@ -1987,8 +1987,10 @@ def quick_watchdog(now=None, state_path=None, log=print):
     try:
         DS.ALERT_SENDER(DS.ALERT_TO, "【警報】当直勤務表 15時の反映が動いていません", body)
     except Exception as e:
-        log(f"✗ 見張りの警報メールを送れない: {type(e).__name__}: {e}")
-        return problem
+        if not DS.mail_off(e):
+            log(f"✗ 見張りの警報メールを送れない: {type(e).__name__}: {e}")
+            return problem
+        log("見張り: 15時の反映が動いていない（メールの設定が無いので送らない。1日1回だけ記録）")   # 20261122
     try:
         os.makedirs(os.path.dirname(state_path), exist_ok=True)
         with open(state_path, "w", encoding="utf-8") as f:

@@ -29,7 +29,7 @@ Dr.JOY の画面を自動で操作する部分は、Dr.JOY の画面が変わる
 | ② 集約・点検 | 医局の事務 | 全科の提出状況と食い違いを確かめる | `tools/aggregate.py`・`tools/admin_gui.py` |
 | ③ 当直表 | 自動 | 決裁用の当直表（Excel）と公開用の PDF を作る | `tools/duty_sheet.py`・`tools/dtx14_fill.py` |
 | ④ 交代 | 各科・事務 | 月の途中の当直交代をアプリで申請し、事務が Excel で承認する | `tools/kotai_record.py` |
-| ⑤ Dr.JOY へ | 自動 | 当直を Dr.JOY の勤務予定に一括で入れる・交代を反映する | `drjoy_import/`・`drjoy/` |
+| ⑤ Dr.JOY へ | 管理者 | 当直を Dr.JOY の勤務予定に一括で入れる | `drjoy_import/`・`drjoy/` |
 
 ## 画面
 
@@ -58,7 +58,7 @@ Dr.JOY の画面を自動で操作する部分は、Dr.JOY の画面が変わる
 app/            入力アプリ（Electron）。renderer/index.html が画面
   launcher/     起動を速くする小さな起動係（C#）
 tools/          Python のツール一式（集約・月次の準備・当直表 xlsx・交代記録・毎日の反映）
-data/           枠マスタ（frames.json）・祝日（holidays.csv）・科の対応（dept_map.json）の見本
+data/           病院ごとの値（site.json）・枠マスタ（frames.json）・祝日（holidays.csv）・科の対応（dept_map.json）の見本
 drjoy/          Dr.JOY の画面操作（Playwright）。名簿の書き出し・勤務予定の取り込みなど
 drjoy_import/   当直表から Dr.JOY の取り込み用 xlsx を作る
 extras/         追加機能（既定では入っていない。要るものだけ tools/ などへ写す）
@@ -69,7 +69,7 @@ docs/           導入の手引き
 
 - Windows 10/11（Excel を使う部分は Excel のデスクトップ版が要ります）
 - Active Directory のドメイン（共有フォルダの権限・交代申請の申請者の氏名）
-- Python 3.12 以降と `openpyxl`
+- Python 3.12 以降と `openpyxl`・`pywin32`（exe を作るなら `pyinstaller` も）
 - Node.js 20 以降（アプリのビルドと Dr.JOY の画面操作）
 - 全員が読める共有フォルダ（アプリの置き場と予定表 JSON）
 - Dr.JOY の管理者権限（名簿の書き出しと勤務予定の取り込み）
@@ -82,6 +82,7 @@ Microsoft 365（Outlook・SharePoint・OneDrive・Teams）は使いません。
 
 当直の枠の組み方、科の名前、共有フォルダの場所、メールの宛先は病院ごとに違います。
 まず [docs/導入の手引き.md](docs/導入の手引き.md) を読み、自院の値に書き換えてください。
+共有フォルダの場所・ドメイン・宛先・始まりの月などは `data/site.json` の1か所にまとめてあります。
 
 $\color{red}\textbf{AI エージェント（例えば、Claude Code など）にセッティングしてもらうことをおすすめします。}$
 

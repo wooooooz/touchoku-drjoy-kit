@@ -490,14 +490,12 @@ RANK_ORDER = {"教": 0, "研": 1, "専": 2, "初": 3, "": 4}
 
 
 def sort_members(members):
-    """名簿の並び = 職位ランク（教→研→専→初→無印）。
-    教員はログインID昇順（ID番号=採用順の序列）、それ以外は かな→氏名 の順。
-    アプリの①の並び（名簿の規則）と同じ考え方。"""
+    """名簿の並び = 職位ランク（教→研→専→初→無印）→ かな → 氏名。アプリの①の並びと同じ。
+    （20261122 公開版: ログインIDの番号順（ある病院の採用順）は使わない）"""
     def key(m):
         r = rank_of(m.get("title"))
         return (m.get("order") if m.get("order") is not None else 10 ** 9,   # 管理当直: 名簿の並び（管理者 20260923）
                 RANK_ORDER.get(r, 4),
-                (m.get("login") or "") if r == "教" else "",
                 str(m.get("kana") or ""), str(m.get("name") or ""))
     return sorted(members, key=key)
 
