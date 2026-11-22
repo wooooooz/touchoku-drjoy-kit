@@ -99,6 +99,10 @@ import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import contract as C          # noqa: E402
+import importlib.util         # noqa: E402
+
+# Teams chat links on the public PDF are optional (20261122): without tools/pdf_links.py the PDF is published plainly, with no warning.
+HAS_PDF_LINKS = importlib.util.find_spec("pdf_links") is not None
 
 SYNC_ROOT = r"C:\tools\touchoku\sharepoint"
 DTX_ROOT = os.path.join(SYNC_ROOT, "当直勤務表_正本")
@@ -467,11 +471,12 @@ def export_pdf(y, m, path, dry):
         local_pdf = os.path.join(work_dir, "_out.pdf")   # PDF もまずローカルに（20260926: 以前は公開用フォルダに一時ファイルを作った）
         xl.ActiveSheet.ExportAsFixedFormat(0, local_pdf)   # 選択した2シートを1本の PDF に
         geos = None
-        try:                                               # 氏名に Teams のチャットへのリンクを重ねるためのマスの位置（20261007）
-            import pdf_links as PL
-            geos = PL.collect_geometry(wb, SHEETS, y, m)
-        except Exception as e:
-            log(f"  ⚠ リンク: マスの位置を読めない（{type(e).__name__}: {e}）→ リンクなしで置く")
+        if HAS_PDF_LINKS:                                  # 氏名に Teams のチャットへのリンクを重ねるためのマスの位置（20261007。pdf_links が無ければ付けない＝20261122）
+            try:
+                import pdf_links as PL
+                geos = PL.collect_geometry(wb, SHEETS, y, m)
+            except Exception as e:
+                log(f"  ⚠ リンク: マスの位置を読めない（{type(e).__name__}: {e}）→ リンクなしで置く")
         wb.Close(SaveChanges=False)
         xl.Quit()
         xl = None
