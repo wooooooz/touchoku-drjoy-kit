@@ -67,6 +67,7 @@ data/           病院ごとの値（site.json）・枠マスタ（frames.json�
 drjoy/          Dr.JOY の画面操作（Playwright）。名簿の書き出し・勤務予定の取り込みなど
 drjoy_import/   当直表から Dr.JOY の取り込み用 xlsx を作る
 extras/         追加機能（既定では入っていない。要るものだけ tools/ などへ写す）
+templates/      当直表の Excel（DTX14）の雛形（空）
 docs/           導入の手引き
 ```
 
