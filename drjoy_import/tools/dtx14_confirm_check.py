@@ -36,12 +36,8 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
-def _C():
-    # collect_month_sources (CLERK_DIR, hydrate) re-wraps stdout when imported; import it only when needed
-    import collect_month_sources as C
-    return C
-
 DUTY_ROOT = r"\\fileserver\share$\00_DrJOY\当直勤務表"
+DTX_ROOT = r"\\fileserver\share$\当直表\当直勤務表_正本"   # the shared folder that holds DTX14 (same as dtx14_daily_sync.DTX_ROOT)
 SHEET = "当直表 ファースト"
 APP_FROM = (2026, 11)   # first month whose DTX14 the duty-roster app writes (SYNC_FROM; same as drjoy_kotai_sync.MIN_MONTH)
 
@@ -61,7 +57,7 @@ def is_master_name(name, y, m):
 
 
 def dtx14_candidates(y, m):
-    d = os.path.join(_C().CLERK_DIR, "当直勤務表_正本", f"R{reiwa(y)}.{m}月 当直勤務表")
+    d = os.path.join(DTX_ROOT, f"R{reiwa(y)}.{m}月 当直勤務表")
     return [os.path.join(d, f) for f in (os.listdir(d) if os.path.isdir(d) else []) if is_master_name(f, y, m)]
 
 
@@ -102,7 +98,6 @@ def parse_stamp(v):
 
 def read_stamp(path):
     from openpyxl import load_workbook
-    _C().hydrate(path)                   # OneDrive on-demand: read it once so the real file is local
     tmp = os.path.join(tempfile.gettempdir(), "_dtx14_stamp_check.xlsm")
     shutil.copy2(path, tmp)
     try:

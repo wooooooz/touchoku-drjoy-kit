@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 r"""kotai_record.py — 当直交代の公式記録 `当直交代申請.xlsx` を作る。20261028
 
-管理者 2026-09-23: 従来の Forms「当直交替申請書」の代わりに、公式な交代記録として残す。
-置き場所は SharePoint（同期フォルダ）の `当直勤務表_正本\R8.N月 当直勤務表\`（DTX14 の現物と同じ月フォルダ。同日の指示で本番共有の月フォルダからは外した）。
-SharePoint の月フォルダがまだ無い月は作らずに待つ（フォルダは new_month.py が毎月1〜5日に作る。20260923）。
+管理者 2026-09-23: 従来の紙・フォームの「当直交替申請書」の代わりに、公式な交代記録として残す。
+置き場所は正本の共有フォルダの `当直勤務表_正本\R8.N月 当直勤務表\`（DTX14 の現物と同じ月フォルダ。同日の指示で本番共有の月フォルダからは外した）。
+正本の月フォルダがまだ無い月は作らずに待つ（フォルダは new_month.py が毎月1〜5日に作る。20260923）。
 シートは「交代記録」1枚（記録した順）。説明の文言は載せない（同日の指示）。
 更新は毎日15時の反映（dtx14_daily_sync.py の最後）のときだけ（同日の指示。最初は10分おきのタスクにしていた）。
 
@@ -108,7 +108,7 @@ from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import contract as C          # noqa: E402
 import master_store as MST    # noqa: E402
-from dtx14_daily_sync import DTX_ROOT, conflict_copies, reiwa   # noqa: E402  SharePoint 同期フォルダの 当直勤務表_正本
+from dtx14_daily_sync import DTX_ROOT, conflict_copies, reiwa   # noqa: E402  正本の共有フォルダの 当直勤務表_正本
 
 FILE_NAME = "当直交代申請.xlsx"
 # 試験用フォルダ（R8年N月(動作確認用テストフォルダ)）の交代記録の書き出し先（20261001 管理者: 交代申請を試す。本物と分ける）
@@ -1185,45 +1185,18 @@ def xlsx_sig(lg):
 AD_LOOKUP = True
 PEOPLE_CACHE = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Touchoku", "people_cache.json")
 PEOPLE_CACHE_DAYS = 7
-AD_TIMEOUT = 120               # Outlook が起動していないと、画面なしで立ち上げるのに時間がかかる（20261001）
+AD_TIMEOUT = 60
 PEOPLE_MISS_HOURS = 6          # 引けなかった人は6時間だけ覚える（AD が一時的に引けなかったときに7日待たない）
-# AD と Outlook は別々の PowerShell で呼ぶ（20261001: 同じ処理の中でドメインへの問い合わせのあとに Outlook の宛先を引くと、
-# Python の子から呼んだときに止まった。分ければ1秒で返る）
 _AD_PS = r"""
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $out = @{}
 foreach ($u in @(__LOGINS__)) {
   try {
     $s = [adsisearcher]"(sAMAccountName=$u)"
-    [void]$s.PropertiesToLoad.AddRange(@("displayName","department","mail","userPrincipalName"))
+    [void]$s.PropertiesToLoad.AddRange(@("displayName","department"))
     $r = $s.FindOne()
-    if ($r) { $out[$u] = @{ name = [string]$r.Properties["displayname"][0]; dept = [string]$r.Properties["department"][0];
-                            mail = [string]$r.Properties["mail"][0]; upn = [string]$r.Properties["userprincipalname"][0] } }
+    if ($r) { $out[$u] = @{ name = [string]$r.Properties["displayname"][0]; dept = [string]$r.Properties["department"][0] } }
   } catch {}
-}
-$out | ConvertTo-Json -Compress
-"""
-# Entra の表示名 = Outlook のアドレス帳（Exchange Online）の表示名。まずログイン名で引き、別名（Alias）がログイン名と同じ人だけ採る
-# （20261001: 管理者のアカウントは主アドレスが admin@ で、user003@ では Exchange の利用者として引けないが、別名は user003）。
-# だめならメールアドレス（AD の mail・UPN・ログイン名@example.ac.jp）で引く
-_OL_PS = r"""
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
-$out = @{}
-$ns = (New-Object -ComObject Outlook.Application).GetNamespace("MAPI")
-foreach ($item in @(__ITEMS__)) {
-  $parts = $item.Split("|"); $lg = $parts[0]
-  try {
-    $rc = $ns.CreateRecipient($lg)
-    if ($rc.Resolve()) { $x = $rc.AddressEntry.GetExchangeUser()
-      if ($x -and $x.Name -and ([string]$x.Alias).ToLower() -eq $lg) { $out[$lg] = @{ name = [string]$x.Name; dept = [string]$x.Department; via = "alias" }; continue } }
-  } catch {}
-  foreach ($a in $parts[1..($parts.Count - 1)]) {
-    if (-not $a) { continue }
-    try {
-      $rc = $ns.CreateRecipient($a)
-      if ($rc.Resolve()) { $x = $rc.AddressEntry.GetExchangeUser(); if ($x -and $x.Name) { $out[$lg] = @{ name = [string]$x.Name; dept = [string]$x.Department; via = $a }; break } }
-    } catch {}
-  }
 }
 $out | ConvertTo-Json -Compress
 """
@@ -1238,8 +1211,7 @@ def _run_ps(script):
 
 
 def ad_people(logins):
-    """Windows のログイン名 → {login: {"name", "dept", "entra", "entra_dept"}}。name・dept = Active Directory、
-    entra = Entra の表示名（Outlook のアドレス帳。AD の mail・UPN で引く。20261001）。引けなければ空。"""
+    """Windows のログイン名 → {login: {"name", "dept"}}（Active Directory の displayName・department）。引けなければ空。"""
     logins = [x for x in logins if re.fullmatch(r"[A-Za-z0-9._-]+", x or "")]
     if not logins:
         return {}
@@ -1247,24 +1219,9 @@ def ad_people(logins):
         ad = {k.lower(): v for k, v in _run_ps(_AD_PS.replace("__LOGINS__", ",".join(f"'{x}'" for x in logins))).items()}
     except Exception:
         ad = {}
-    addrs = {}
-    for lg in logins:
-        v = ad.get(lg) or {}
-        for a in (v.get("mail"), v.get("upn"), f"{lg}@example.ac.jp"):
-            if a and re.fullmatch(r"[A-Za-z0-9._@-]+", a):
-                addrs.setdefault(lg, []).append(a.lower())
-    try:
-        items = ",".join("'" + "|".join([lg] + addrs.get(lg, [])) + "'" for lg in logins)
-        ol = {k.lower(): v for k, v in _run_ps(_OL_PS.replace("__ITEMS__", items)).items()}
-    except Exception:
-        ol = {}
     out = {}
     for lg in logins:
-        v = dict(ad.get(lg) or {})
-        hit = ol.get(lg)
-        if hit:
-            v["entra"], v["entra_dept"] = hit.get("name") or "", hit.get("dept") or ""
-        v = {k: x for k, x in v.items() if k in ("name", "dept", "entra", "entra_dept") and x}
+        v = {k: x for k, x in (ad.get(lg) or {}).items() if k in ("name", "dept") and x}
         if v:
             out[lg] = v
     return out
@@ -1277,7 +1234,7 @@ def _dept_disp(dept):
 
 class Names:
     r"""入力者（by＝「ログイン名 / PC名」）の表示 = 「氏名（所属部署）」（20260929 管理者: ログイン名・PC名は出さない。所属部署を出す）。
-    氏名は Entra の表示名（Outlook のアドレス帳。20261001 管理者）、引けなければ下の順。
+    氏名は Dr.JOY → Active Directory の表示名の順。
     所属の引く順（20260929 管理者「Dr.JOY の所属で大丈夫」）: Dr.JOY の全職員の一覧（Downloads の staffs*.csv）→ 医師の名簿
     （名簿\staff_*.csv）→ Dr.JOY に載っていない人（事務の一部など）だけ Active Directory の所属。
     引けなければ by のまま。AD の結果はこの PC に7日ためる（PEOPLE_CACHE）。
@@ -1317,8 +1274,8 @@ class Names:
         return out
 
     def prefetch(self, bys):
-        """これから引く入力者（by の並び）の AD・Entra を1回の問い合わせでまとめて引き、この PC にためる（20261001:
-        1人ずつだと Outlook を立ち上げる待ちが人数分重なった）。"""
+        """これから引く入力者（by の並び）の AD を1回の問い合わせでまとめて引き、この PC にためる（20261001:
+        1人ずつだと PowerShell を立ち上げる待ちが人数分重なった）。"""
         logins = sorted({m.group(0).lower() for m in (re.match(r"[A-Za-z0-9._-]+", (b or "").strip()) for b in bys) if m})
         try:
             with open(PEOPLE_CACHE, encoding="utf-8") as f:
@@ -1327,7 +1284,7 @@ class Names:
             cache = {}
         now = time.time()
         todo = [x for x in logins if x not in ("app",) and not (
-            cache.get(x) and now - cache[x].get("at", 0) < (PEOPLE_CACHE_DAYS * 86400 if (cache[x].get("name") or cache[x].get("entra")) else PEOPLE_MISS_HOURS * 3600))]
+            cache.get(x) and now - cache[x].get("at", 0) < (PEOPLE_CACHE_DAYS * 86400 if cache[x].get("name") else PEOPLE_MISS_HOURS * 3600))]
         if not todo or (self.ad is None and not AD_LOOKUP):
             return
         got = self.ad(todo) if self.ad is not None else ad_people(todo)
@@ -1349,8 +1306,8 @@ class Names:
             pass
         hit = cache.get(login)
         now = time.time()
-        if hit and now - hit.get("at", 0) < (PEOPLE_CACHE_DAYS * 86400 if (hit.get("name") or hit.get("entra")) else PEOPLE_MISS_HOURS * 3600):
-            return hit if (hit.get("name") or hit.get("entra")) else None
+        if hit and now - hit.get("at", 0) < (PEOPLE_CACHE_DAYS * 86400 if hit.get("name") else PEOPLE_MISS_HOURS * 3600):
+            return hit if hit.get("name") else None
         if self.ad is not None:
             got = self.ad([login])
         elif AD_LOOKUP:
@@ -1365,7 +1322,7 @@ class Names:
                 json.dump(cache, f, ensure_ascii=False)
         except OSError:
             pass
-        return v if v and (v.get("name") or v.get("entra")) else None
+        return v if v and v.get("name") else None
 
     def resolve(self, by):
         by = (by or "").strip()
@@ -1379,9 +1336,9 @@ class Names:
             self._load()
         dj = self.map.get(login) or {}
         ad = self._ad(login) or {}
-        # 氏名 = Entra の表示名（20261001 管理者「申請者名は Entra の表示名」）→ Dr.JOY → AD。所属 = Dr.JOY → Entra → AD
-        name = ad.get("entra") or dj.get("name") or ad.get("name") or ""
-        dept = dj.get("dept") or ad.get("entra_dept") or ad.get("dept") or ""
+        # 氏名 = Dr.JOY → AD。所属 = Dr.JOY → AD
+        name = dj.get("name") or ad.get("name") or ""
+        dept = dj.get("dept") or ad.get("dept") or ""
         name = re.sub(r"[\s\u3000]+", " ", str(name)).strip()
         dept = str(dept).strip()
         if not name:
@@ -1634,7 +1591,7 @@ def write_xlsx(path, year, month, ledger, rows, holidays):
 # ---------------------------------------------------------------- 月ごと
 
 def out_dir_of(year, month):
-    """xlsx の置き場所 = SharePoint 同期フォルダの 当直勤務表_正本\\R8.N月 当直勤務表\\（DTX14 と同じ）。"""
+    """xlsx の置き場所 = 正本の共有フォルダの 当直勤務表_正本\\R8.N月 当直勤務表\\（DTX14 と同じ）。"""
     return os.path.join(DTX_ROOT, f"R{reiwa(year)}.{month}月 当直勤務表")
 
 
@@ -1649,7 +1606,7 @@ def _xlsx_stat(xp):
 def xlsx_busy(lg, xp, now=None):
     """xlsx を今は書き直さないほうがよいか（20260925）: 自分が最後に書いたあとに他で変わり（更新時刻か大きさが違う）、
     しかもその更新が RECENT_XLSX 秒以内 → True（事務が入力中／別の PC・Excel Online の入力がまだ同期しきっていない恐れ。
-    ここで作り直すと入力が消えるか OneDrive の競合コピーになる）。ファイルが無ければ False。"""
+    ここで作り直すと入力が消える）。ファイルが無ければ False。"""
     cur = _xlsx_stat(xp)
     if cur is None:
         return False
@@ -1673,7 +1630,7 @@ def _write_xlsx_guarded(lg, lp, xp, out_dir, year, month, frames, holidays, name
     戻り: 'written' / 'no-folder' / 'locked'（開かれていて書けない）/ 'deferred'（ほかで更新されたばかり）。
     書けなかったときは xlsx_dirty を立てる（すぐ載せる回がやり直す）。"""
     if not os.path.isdir(out_dir):
-        return "no-folder"          # SharePoint の月フォルダがまだ無い（作らない）
+        return "no-folder"          # 正本の月フォルダがまだ無い（作らない）
     if xlsx_busy(lg, xp):
         lg["xlsx_dirty"] = True
         _save_json(lp, lg)
@@ -1853,10 +1810,10 @@ def _run_month_locked(md, year, month, mp, lp, out_dir, xp, force, frames, holid
             return "xlsx-unreadable"
         return _write_xlsx_guarded(lg, lp, xp, out_dir, year, month, frames, holidays, names, mlog, quick)
     # --- 15時の回
-    if os.path.isdir(out_dir):        # 当直交代申請.xlsx の競合コピー（OneDrive。1日以内）
+    if os.path.isdir(out_dir):        # 当直交代申請.xlsx の競合コピー（1日以内）
         cc = conflict_copies(out_dir, xp)
         if cc:
-            text = (f"{FILE_NAME} の競合コピーがある（OneDrive）: {'、'.join(cc)}（{out_dir}）"
+            text = (f"{FILE_NAME} の競合コピーがある: {'、'.join(cc)}（{out_dir}）"
                     " → 承認欄の入力が写しの方に入っていないか確かめる")
             mlog("⚠ " + text)
             _alert(al, text, clerk=f"「{FILE_NAME}」の写し（{'、'.join(cc)}）ができています。"
@@ -2042,7 +1999,7 @@ def quick_watchdog(now=None, state_path=None, log=print):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="当直交代の公式記録（SharePoint の月フォルダの 当直交代申請.xlsx）を更新する")
+    ap = argparse.ArgumentParser(description="当直交代の公式記録（正本の月フォルダの 当直交代申請.xlsx）を更新する")
     ap.add_argument("--month", action="append", default=[], help="YYYY-MM（省略時は全部の月フォルダ）")
     ap.add_argument("--force", action="store_true", help="変わっていなくても xlsx を作り直す")
     ap.add_argument("--quick", action="store_true",

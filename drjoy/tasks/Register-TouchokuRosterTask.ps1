@@ -1,7 +1,7 @@
 ﻿# Register-TouchokuRosterTask.ps1  20261008
 # Register (or remove) the scheduled task that runs Run-TouchokuRosterDaily.ps1
 # every day at 3:30 as the current user, only while that user is logged on
-# (the headless Chrome and Outlook need the user's session). No elevation.
+# (the headless Chrome needs the user's session). No elevation.
 #
 #   pwsh -File .\Register-TouchokuRosterTask.ps1
 #   pwsh -File .\Register-TouchokuRosterTask.ps1 -Unregister

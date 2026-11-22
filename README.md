@@ -66,11 +66,16 @@ docs/           導入の手引き
 
 ## 必要なもの
 
-- Windows 10/11（Excel を使う部分は Excel が要ります）
+- Windows 10/11（Excel を使う部分は Excel のデスクトップ版が要ります）
+- Active Directory のドメイン（共有フォルダの権限・交代申請の申請者の氏名）
 - Python 3.12 以降と `openpyxl`
 - Node.js 20 以降（アプリのビルドと Dr.JOY の画面操作）
 - 全員が読める共有フォルダ（アプリの置き場と予定表 JSON）
 - Dr.JOY の管理者権限（名簿の書き出しと勤務予定の取り込み）
+- 自動のメールを送るなら、院内の SMTP サーバー（無くても動きます）
+
+Microsoft 365（Outlook・SharePoint・OneDrive・Teams）は使いません。
+（公開用 PDF の氏名に Teams のリンクを付ける機能だけ、追加機能として `extras/teams_links/` に分けてあります。既定では入っていません）
 
 ## そのままでは動きません
 

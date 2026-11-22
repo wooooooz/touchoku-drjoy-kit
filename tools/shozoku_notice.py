@@ -48,7 +48,7 @@ import shozoku as SZ          # noqa: E402
 TO = "user004@example.ac.jp"                                        # 事務担当
 CC = ["user003@example.ac.jp", "user007@example.ac.jp", "user008@example.ac.jp", "user005@example.ac.jp"]   # 管理者・甲野・己野・事務担当2
 WEEK_APPLY = None      # week_pattern.apply の代わり（テストは差し替える）。None なら本物
-SENDER = None          # 送る関数 (to, subject, body, cc) → None。None なら Outlook（dtx14_daily_sync.outlook_send）。テストは差し替える
+SENDER = None          # 送る関数 (to, subject, body, cc) → None。None ならメール（dtx14_daily_sync.send_mail＝SMTP）。テストは差し替える
 STATE_PATH = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Touchoku",
                           "shozoku_notice_state.json")         # 知らせた区分（テストは差し替える）
 KEEP_MONTHS = 6                                                  # 覚えた区分を残す月数
@@ -409,7 +409,7 @@ def send(to, subject, body, cc):
     if SENDER is not None:
         return SENDER(to, subject, body, cc)
     import dtx14_daily_sync as DS
-    return DS.outlook_send(to, subject, body, cc="; ".join(cc))
+    return DS.send_mail(to, subject, body, cc="; ".join(cc))
 
 
 SYSTEM_BY = {"unreg_rebind"}                    # 人でない保存（名簿外の付け替え）

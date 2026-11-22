@@ -3,7 +3,7 @@
 
 4タブ（20260925 管理者の決定で②④を作り替えた）:
   ① 月フォルダを作る       … 年月（既定=翌月、25日以降は翌々月）と締切（前の月の20日 12:00＝new_month.deadline_for を
-                              月を変えるたびに入れ直す）→ month_setup.create。チェックが入っていれば SharePoint の DTX14 の雛形も
+                              月を変えるたびに入れ直す）→ month_setup.create。チェックが入っていれば正本の共有フォルダに DTX14 の雛形も
                               無いときだけ作る（new_month.make_dtx14）。ふだんは毎月1〜5日に15時の反映が自動で作るので、作り直し用。
   ② 提出状況を確かめる     … マスターを読んで、未提出の科・「当直のみ」・名簿外の医師・重複/弾いた行 をログ欄に出し、
                               集約\\集約レポート.txt に保存（aggregate report_only。互換3シート・duty JSON は作らない）
@@ -49,7 +49,7 @@ import dtx14_manual_import as MI   # noqa: E402
 
 
 def use_my_dtx_root():
-    """SharePoint の「当直勤務表_正本」を、この PC で同期している場所に向ける（15時の反映は管理者の PC の場所を決め打ちで持つ）。
+    """「当直勤務表_正本」を、この PC で届く場所に向ける（人が④で選んで覚えた場所があればそれ。無ければ dtx14_daily_sync.DTX_ROOT）。
     戻り: 使う場所（見つからなければ None）。"""
     import dtx14_daily_sync as S
     root = MI.dtx_root()
@@ -374,7 +374,7 @@ class App(tk.Tk):
         self.dl1 = tk.StringVar()
         self.dtx1 = tk.BooleanVar(value=True)
         ttk.Label(f, text="月フォルダは、毎月1〜5日に自動で作られます（15時の自動処理が、次の次の月の分として\n"
-                          "アプリの月フォルダと SharePoint の DTX14 の雛形を作ります。例: 10月1日に12月分）。\n"
+                          "アプリの月フォルダと正本の共有フォルダの DTX14 の雛形を作ります。例: 10月1日に12月分）。\n"
                           "このタブは、作り直したいときや、自動で作られていなかったときだけ使ってください。",
                   foreground="#b35c00", justify="left").pack(anchor="w", pady=(0, 8))
         row = ttk.Frame(f)
@@ -391,7 +391,7 @@ class App(tk.Tk):
         ttk.Entry(row2, textvariable=self.dl1, width=30).pack(side="left", padx=6)
         ttk.Label(row2, text="既定は前の月の20日 12:00（土日祝なら前の平日）",
                   foreground="#666").pack(side="left")
-        ttk.Checkbutton(f, text="SharePoint の DTX14 の雛形も作る（無いときだけ。あるものは上書きしません）",
+        ttk.Checkbutton(f, text="正本の DTX14 の雛形も作る（無いときだけ。あるものは上書きしません）",
                         variable=self.dtx1).pack(anchor="w", pady=(6, 0))
         self.st1 = ttk.Label(f, text="", foreground="#666", justify="left")
         self.st1.pack(anchor="w", pady=(2, 0))
@@ -422,14 +422,14 @@ class App(tk.Tk):
         self.dl1.set(self._deadline1(y, m))
         try:
             p = MI.official_path(y, m)
-            st = f"SharePoint の DTX14: あり（{os.path.basename(p)}）"
+            st = f"正本の DTX14: あり（{os.path.basename(p)}）"
         except MI.ManualImportError:
             hits = official_hits(y, m)
             if len(hits) >= 2:
-                st = f"SharePoint の DTX14: 正本が{len(hits)}本あります（{'、'.join(hits)}）。1本にしてください"
+                st = f"正本の DTX14: {len(hits)}本あります（{'、'.join(hits)}）。1本にしてください"
             else:
-                st = (f"SharePoint の DTX14: まだ無い（R{y - 2018}.{m}月 当直勤務表）" if MI.dtx_root()
-                      else "SharePoint の同期フォルダ（当直勤務表_正本）がこの PC に見つかりません")
+                st = (f"正本の DTX14: まだ無い（R{y - 2018}.{m}月 当直勤務表）" if MI.dtx_root()
+                      else "正本の共有フォルダ（当直勤務表_正本）にこの PC から届きません")
         self.st1.configure(text=st)
 
     @staticmethod
@@ -469,7 +469,7 @@ class App(tk.Tk):
             if with_dtx:
                 print("")
                 if not use_my_dtx_root():
-                    errs.append("SharePoint の同期フォルダ（当直勤務表_正本）がこの PC に見つかりません")
+                    errs.append("正本の共有フォルダ（当直勤務表_正本）にこの PC から届きません")
                 else:
                     try:
                         NM.make_dtx14(y, m)
@@ -678,11 +678,11 @@ class App(tk.Tk):
         self.cb4.bind("<<ComboboxSelected>>", lambda e: self._month4_changed())
         self.tg4 = ttk.Label(row, text="", foreground="#666")
         self.tg4.pack(side="left", padx=6)
-        # 20261009: 事務担当の PC で月が出なかった（SharePoint の同期の場所が違う）→ 自動で探し、だめなら人が選んで覚える
+        # 20261009: 正本の共有フォルダに届かない PC では、人が場所を選んで覚える
         ttk.Button(row, text="当直勤務表_正本 の場所を選ぶ…", command=self.pick_root4).pack(side="right")
         ttk.Label(f, text="看護部・薬剤部・検査技師・放射線技師・管理 など、アプリで入力しない部署は、今までどおり DTX14 の形の Excel で届きます。\n"
                           "「ファイルを選んで取り込む…」でファイルを選ぶと、そのまま取り込みに進みます（最後に「よろしいですか？」と聞きます）。\n"
-                          "その部署の行だけを、その月の当直勤務表（SharePoint の正本 DTX14）へ写します。\n"
+                          "その部署の行だけを、その月の当直勤務表（正本 DTX14）へ写します。\n"
                           "・1つのファイルに、いまの当直勤務表と違う部署が2つ以上あるときだけ、「どの部署を取り込むか」を選ぶ窓が出ます。\n"
                           "　届いたファイルに、ほかの部署の古い行が入っていることがあるためです。送ってきた部署だけを選んでください。\n"
                           "・各科（アプリで入力する科）と管理当直の行には触りません。\n"
@@ -727,10 +727,7 @@ class App(tk.Tk):
     def _month4_changed(self):
         ym = self._months4.get(self.cb4.get())
         if not ym:
-            many = len(MI._SEARCH.get("hits") or []) > 1
-            self.tg4.configure(text=("「当直勤務表_正本」がこの PC に2か所あります → 右の「場所を選ぶ…」で、SharePoint と同期している方を選んでください"
-                                     if many else
-                                     "SharePoint の同期フォルダ（当直勤務表_正本）がこの PC に見つかりません → 右の「場所を選ぶ…」で選んでください")
+            self.tg4.configure(text=("正本の共有フォルダ（当直勤務表_正本）にこの PC から届きません → 右の「場所を選ぶ…」で選んでください")
                                if not MI.dtx_root() else "", foreground="#c62828")
             return
         try:
@@ -743,7 +740,7 @@ class App(tk.Tk):
             self.tg4.configure(text=str(e), foreground="#c62828")
 
     def pick_root4(self):
-        d = filedialog.askdirectory(title="SharePoint の「当直勤務表_正本」フォルダを選んでください（エクスプローラーで同期している場所）")
+        d = filedialog.askdirectory(title="「当直勤務表_正本」フォルダを選んでください（共有フォルダ）")
         if not d:
             return
         d = os.path.normpath(d)
@@ -752,7 +749,6 @@ class App(tk.Tk):
                                               "「当直勤務表_正本」そのものを選んでください。\n\n" + d)
             return
         MI.remember_root(d)
-        MI._SEARCH.clear()
         use_my_dtx_root()
         self.logw(f"④ 当直勤務表_正本 の場所: {d}（次からもここを使います）\n")
         self.refresh4()

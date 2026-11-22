@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-r"""new_month.py — 再来月の当直勤務表の置き場を作る（アプリの月フォルダ＋SharePoint の DTX14 雛形）。20261028
+r"""new_month.py — 再来月の当直勤務表の置き場を作る（アプリの月フォルダ＋正本の共有フォルダの DTX14 雛形）。20261028
 
 管理者 2026-09-23 決定:
-  - SharePoint の `当直勤務表_正本\R8.N月 当直勤務表\` と `★R8.N月用 DTX14<版>.xlsm` を、こちらで自動的に作る（今までは事務担当）。
+  - 正本の共有フォルダの `当直勤務表_正本\R8.N月 当直勤務表\` と `★R8.N月用 DTX14<版>.xlsm` を、こちらで自動的に作る（今までは事務担当）。
   - アプリの月フォルダ（本番共有 `R8年N月\`＝管理ツールの①）も自動で作る。締切は「前の月の20日 12:00」、
     土日祝に当たれば前の平日に寄せる。
   - 次の次の月の分を作る（15時の反映 dtx14_daily_sync の最後に呼ぶ）。
 
-雛形の作り方: 前の月の正本 DTX14（SharePoint）をローカルに写し、dtx14_split_rows.split の月送り（A1 の月初シリアルを差し替え、
+雛形の作り方: 前の月の正本 DTX14（共有フォルダ）をローカルに写し、dtx14_split_rows.split の月送り（A1 の月初シリアルを差し替え、
 当直の行の日付セルを全部空にする。看護部などの手書きの行も空）→ 人別3シートを空にする → 同じ版の名前で置く。
 既にあるものは作り直さない・上書きしない（フォルダがあっても正本の名前のファイルが無ければ置く）。
 当番当直シートは年ごとの表なので、その月の分が data/toban.csv に無ければ知らせる（管理者が作って渡す。1月分は11/24ごろの依頼より前）。
@@ -104,7 +104,7 @@ def make_app_month(y, m, dry=False, log=print, warnings=None):
     return f"アプリの月フォルダ {os.path.basename(md)}（締切 {dl}）"
 
 
-# ---------------------------------------------------------------- DTX14 の雛形（SharePoint）
+# ---------------------------------------------------------------- DTX14 の雛形（正本の共有フォルダ）
 
 def _clear_jinbetsu(path, log=print):
     import win32com.client
@@ -188,7 +188,6 @@ def _empty_book(src, o_local, y, m, tmp, log=print):
     import dtx14_daily_sync as S
     import dtx14_split_rows as SR
     s_local = os.path.join(tmp, "src.xlsm")
-    S.hydrate(src)                                   # OneDrive の「オンデマンド」なら中身を落としてから写す
     shutil.copy2(src, s_local)
     SR.split(s_local, o_local, roll=(y, m), keep_data=False, log=lambda s: log("    " + s))
     _clear_jinbetsu(o_local, log=log)
@@ -205,7 +204,7 @@ def _place(o_local, out, what, log=print):
 
 
 def make_dtx14(y, m, dry=False, log=print):
-    """SharePoint の月フォルダに、正本の DTX14 の雛形と手入力の部署に配る写しを置く（無いものだけ。上書きしない）。
+    """正本の共有フォルダの月フォルダに、正本の DTX14 の雛形と手入力の部署に配る写しを置く（無いものだけ。上書きしない）。
     正本が無ければ前の月の正本から作り、写しも同じ中身で置く。正本があって写しだけ無ければ、正本から空の写しを作る。
     戻り: 作ったものの説明（無ければ None）。作れなければ RuntimeError。"""
     import dtx14_daily_sync as S
@@ -261,7 +260,7 @@ def make_dtx14(y, m, dry=False, log=print):
 def missing(y, m):
     """その月の置き場で欠けているもの（説明のリスト。空なら揃っている）。
     アプリの月フォルダ（config＋共有マスター）・正本の DTX14・手入力の部署に配る写し。
-    本番の共有や SharePoint の同期フォルダに届かないときも「無い」と数える（届かないこと自体は15時の反映が別に知らせる）。"""
+    本番の共有や正本の共有フォルダに届かないときも「無い」と数える（届かないこと自体は15時の反映が別に知らせる）。"""
     import dtx14_daily_sync as S
     import month_setup as MS
     out = []

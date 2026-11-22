@@ -1,7 +1,7 @@
 ﻿# Register-DrJoyTask.ps1  20261008
 # Register (or remove) a scheduled task that runs one of the job scripts in
 # this folder as the current user, only while that user is logged on (the
-# headless Chrome and Outlook need the user's session). No elevation.
+# headless Chrome needs the user's session). No elevation.
 #
 #   pwsh -File .\Register-DrJoyTask.ps1 -TaskName DrJoyAutomation-GaibuBeacon -Script Run-GaibuBeaconWatch.ps1 -At 08:45
 #   pwsh -File .\Register-DrJoyTask.ps1 -TaskName DrJoyAutomation-PhoneWatch -Script Run-PhoneTableWatch.ps1 -At 09:00 -DaysOfWeek Monday

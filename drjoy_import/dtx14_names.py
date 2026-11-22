@@ -10,7 +10,7 @@
   2. 科の分かる名簿（DTX14「勤怠名簿」＋ staffs.csv）… 枠の科で絞れる
   3. 医師だけの名簿（統合ファイル＋臨床研修ローテーション表）
      … 姓が医師の中で一意なら確定。看護師・事務は当直に立たないので落とす
-  4. 統合ファイルの `Entra部署` `dtx14_entra.py` … ★一番効く。医師のほぼ全員に実際の診療科が入っている
+  4. 統合ファイルの `所属部署` … ★一番効く。医師のほぼ全員に実際の診療科が入っている
   5. 臨床研修ローテーション表 `dtx14_rota.py` … 初期研が**その日**どの科にいるか
   6. 専攻医の院外研修期間表 `dtx14_senko.py` … 専攻医の診療科＋院外に出ている期間
 
@@ -302,7 +302,7 @@ def load_rinken(paths):
 
 
 def build_resolver(dtx14, prev_dtx14=None, staffs_csv=None,
-                   tougou_csv=None, rinken=None, rota=None, senko=None, entra=None, verbose=False):
+                   tougou_csv=None, rinken=None, rota=None, senko=None, dept_of=None, verbose=False):
     """→ resolve(枠の科, 略称, 当直日) = (氏名 or None, 理由, 候補list)
 
     rota = {氏名(スペース無し): [(開始日, 終了日, 科目名)]}。初期研を日付で絞る。
@@ -318,12 +318,12 @@ def build_resolver(dtx14, prev_dtx14=None, staffs_csv=None,
     dentists, residents = kinds.get("歯科医師", set()), kinds.get("初期研修医", set())
     rota = rota or {}
     # senko = (frames_of(氏名)->set|None, is_away(氏名, 日付)->bool)
-    # entra  = frames_of(氏名)->set|None（統合ファイルの Entra部署。一番広く科が入っている）
+    # dept_of = frames_of(氏名)->set|None（統合ファイルの所属部署。一番広く科が入っている）
     # ★どちらか一方でも「その枠に立ちうる」と言えば残す（union）。
-    #   実データで1件だけ食い違った（ある専攻医＝専攻医表と Entra で所属が違った）ので、
+    #   実データで1件だけ食い違った（ある専攻医＝専攻医表と所属部署で所属が違った）ので、
     #   片方が「立たない」と言うだけでは落とさない。
     sen_frames, sen_away = senko or ((lambda _n: None), (lambda _n, _d: False))
-    ent_frames = entra or (lambda _n: None)
+    ent_frames = dept_of or (lambda _n: None)
 
     def known_frames(name):
         """その人が立ちうる枠。どの名簿も知らなければ None（＝否定しない）。"""
@@ -376,7 +376,7 @@ def build_resolver(dtx14, prev_dtx14=None, staffs_csv=None,
         ③所属が「他院」の人は当院にいない
         ④「内科」の枠は内科系・総合診療科から出る
         ⑤所属がはっきり別の科の人は立たない
-        ⑥診療科（Entra部署／専攻医の院外研修期間表）がその枠と違う
+        ⑥診療科（所属部署／専攻医の院外研修期間表）がその枠と違う
         （④〜⑥は全科から出る枠＝管理当直・集中治療室では見ない）
         """
         key = canon(n)
@@ -386,10 +386,10 @@ def build_resolver(dtx14, prev_dtx14=None, staffs_csv=None,
             return False
         if frame in ALL_DEPT_FRAMES:
             return True
-        # ★診療科(Entra部署／専攻医の院外研修期間表)が分かるなら、それだけで決める。
+        # ★診療科(所属部署／専攻医の院外研修期間表)が分かるなら、それだけで決める。
         #   ⚠名簿の「他院」は staffs.csv 由来で**古いことがある**。
         #     琥珀和子（救急部の専攻医）は staffs.csv が他院のままだが、
-        #     実際は8月に救急科のファーストを16回やっている。Entra部署の方が正しい。
+        #     実際は8月に救急科のファーストを16回やっている。所属部署の方が正しい。
         kf = known_frames(n)
         if kf is not None:
             return frame in kf

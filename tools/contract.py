@@ -174,13 +174,12 @@ def apply_daytime_oncall(records, days=None):
 def newest_staffs(extra_dirs=()):
     """名簿の既定（20260909 ユーザー指示）:
       1) 当直アプリ用に絞った staff_YYYYMMDD.csv（職業=医師。make_staff_csv.py が作る）を
-         extra_dirs → 本番の 名簿\（UNC）→ OneDrive の旧 config → Downloads の順に探し、最新（更新日時）を使う
+         extra_dirs → 本番の 名簿\（UNC）→ Downloads の順に探し、最新（更新日時）を使う
       2) 無ければ Dr.JOY の生のエクスポート staffs*.csv（500行以上）の最新
       3) それも無ければ従来の固定パス"""
     import glob
     home = os.path.expanduser("~")
-    onedrive_cfg = os.path.join(home, "OneDrive - Contoso", "(C) 当直勤務表アプリ", "当直勤務表", "config")
-    dirs = list(extra_dirs) + [PROD_ROSTER, onedrive_cfg, os.path.join(home, "Downloads")]
+    dirs = list(extra_dirs) + [PROD_ROSTER, os.path.join(home, "Downloads")]
 
     def pick(pattern, min_rows, exact=None, only=None):
         cands = []

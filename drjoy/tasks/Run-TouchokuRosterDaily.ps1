@@ -227,18 +227,9 @@ if ($NoMail) {
     Write-Log "mail (not sent, -NoMail): $subject"
     Write-Host $body
 } else {
-    try {
-        $ol = New-Object -ComObject Outlook.Application
-        $mail = $ol.CreateItem(0)
-        $mail.To = $To
-        $mail.Subject = $subject
-        $mail.Body = $body
-        $mail.DeleteAfterSubmit = $true   # 20261020 管理者: do not keep these in Sent Items
-        $mail.Send()
-        Write-Log "mail sent to ${To}: $subject"
-    } catch {
-        Write-Log "mail FAILED: $($_.Exception.Message)"
-    }
+    . (Join-Path $PSScriptRoot 'TaskCommon.ps1')      # Send-SmtpMail (SMTP through tools\mail_send.py)
+    $r = Send-SmtpMail -To $To -Subject $subject -Body $body -MailScript (Join-Path $TouchokuDir 'tools\mail_send.py')
+    Write-Log "mail to ${To}: $subject -> $r"
 }
 Write-Log 'done: needs attention'
 exit 1

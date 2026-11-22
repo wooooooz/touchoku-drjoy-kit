@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 r"""dtx14_manual_import.py — 手入力の部署（看護部・薬剤部・検査部・放射線部など）の行を、各部署の DTX14 の写しから
-その月の正本 DTX14（SharePoint の同期フォルダ）へ写す。管理ツール④「手入力の部署を取り込む」の中身。20261010
+その月の正本 DTX14（共有フォルダ）へ写す。管理ツール④「手入力の部署を取り込む」の中身。20261010
 
 20260925 追記（公開前の見直し）:
   - 1つのファイルに、その部署のほかに別の部署の行（古い写し）も入っていることがある。以前はファイルに入っている
@@ -9,7 +9,7 @@ r"""dtx14_manual_import.py — 手入力の部署（看護部・薬剤部・検�
       既定で選ぶのは、そのファイルでその部署の行が空でなく、しかも正本と違う部署だけ。
       同じ部署を2つ以上のファイルが既定で選びそうなときは、どれも選ばない（人が選ぶ）。
       人が同じ行を2つのファイルで選んだら、計画の conflicts に出し、その行はどちらからも写さない（管理ツールは書かせない）。
-  - 14:55〜15:15 は正本へ書かない（15時の反映が別の PC から同じ正本を書くため。20261010 に 14:30〜15:30 から縮めた＝反映は2分かからない）。SharePoint の同期フォルダの正本だけが対象
+  - 14:55〜15:15 は正本へ書かない（15時の反映が別の PC から同じ正本を書くため。20261010 に 14:30〜15:30 から縮めた＝反映は2分かからない）。共有フォルダの正本だけが対象
     （selftest などの手元の写しには掛けない）。
 
 管理者 2026-09-25 決定:
@@ -94,108 +94,24 @@ def remember_root(p):
         json.dump(d, f, ensure_ascii=False, indent=1)
 
 
-def _sync_mount_points():
-    """OneDrive が同期している場所（HKCU\\Software\\SyncEngines\\Providers\\OneDrive\\*\\MountPoint）。"""
-    out = []
-    try:
-        import winreg
-        base = r"Software\SyncEngines\Providers\OneDrive"
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, base) as k:
-            i = 0
-            while True:
-                try:
-                    sub = winreg.EnumKey(k, i)
-                except OSError:
-                    break
-                i += 1
-                try:
-                    with winreg.OpenKey(k, sub) as s:
-                        mp = winreg.QueryValueEx(s, "MountPoint")[0]
-                        if mp and mp not in out:
-                            out.append(mp)
-                except OSError:
-                    pass
-    except Exception:
-        pass
-    return out
-
-
-def _find_under(base, depth):
-    """base の下 depth 段までで「当直勤務表_正本」を探す（ファイルの中身は読まない＝オンデマンドのまま）。"""
-    level = [base]
-    for _ in range(depth + 1):
-        nxt = []
-        for d in level:
-            if os.path.basename(d) == DTX_DIR_NAME and _looks_like_root(d):
-                return d
-            try:
-                with os.scandir(d) as it:
-                    for e in it:
-                        if e.is_dir(follow_symlinks=False) and not e.name.startswith((".", "~")):
-                            nxt.append(e.path)
-            except OSError:
-                pass
-        level = nxt
-        if len(level) > 5000:
-            break
-    return None
-
-
 def dtx_roots():
-    """SharePoint の「当直勤務表_正本」の候補。15時の反映は管理者の PC（user003）の同期フォルダを見るが、
-    管理ツールは事務担当の PC で動くので、使っている人のホームの下の同じ場所も探す。
-    20261009: 事務担当の PC で④の月が出なかった（同期のしかたが違うと場所が違う＝ライブラリごと同期・
-    OneDrive のショートカットなど）。人が選んだ場所（remember_root）と、OneDrive が同期している場所の下も探す。"""
+    """「当直勤務表_正本」の候補: 人が選んで覚えた場所（remember_root）→ dtx14_daily_sync.DTX_ROOT（共有フォルダ）。
+    正本はふつうの共有フォルダに置くので、どの PC からも同じ場所で届く。届かないときだけ④で人に選んでもらう。"""
     import dtx14_daily_sync as S
     out = []
     r = remembered_root()
     if r:
         out.append(r)
-    parts = os.path.normpath(S.DTX_ROOT).split(os.sep)
-    if len(parts) > 3 and parts[1].lower() == "users":
-        mine = os.path.join(os.path.expanduser("~"), *parts[3:])
-        if os.path.normcase(mine) != os.path.normcase(S.DTX_ROOT):
-            out.append(mine)
     out.append(S.DTX_ROOT)
     return out
 
 
-_SEARCH = {}          # この起動中に一度だけ探す（20261009 レビュー: 見つからないとタブを替えるたびに探し直していた）
-
-
-def search_roots():
-    """OneDrive の同期先とホームの OneDrive* の下にある「当直勤務表_正本」を全部（重複なし）。"""
-    home = os.path.expanduser("~")
-    bases = _sync_mount_points()
-    try:
-        bases += [os.path.join(home, n) for n in os.listdir(home)
-                  if n.startswith("OneDrive") or n == "Contoso"]
-    except OSError:
-        pass
-    hits = []
-    for b in bases:
-        hit = _find_under(b, 4)
-        if hit and os.path.normcase(os.path.realpath(hit)) not in {os.path.normcase(os.path.realpath(h)) for h in hits}:
-            hits.append(hit)
-    return hits
-
-
 def dtx_root():
-    """使える「当直勤務表_正本」のフォルダ（無ければ None）。決まった候補に無ければ、OneDrive の同期先の下を探す。
-    見つかったのが1か所だけなら覚える。2か所以上なら覚えず None（④で人に選んでもらう。20261009 レビュー:
-    古い写しやショートカットを先に見つけて、同期していない場所を覚え続けるおそれがあった）。"""
+    """使える「当直勤務表_正本」のフォルダ（無ければ None）。"""
     for p in dtx_roots():
         if _looks_like_root(p):
             return p
-    if "hits" not in _SEARCH:
-        _SEARCH["hits"] = search_roots()
-        if len(_SEARCH["hits"]) == 1:
-            try:
-                remember_root(_SEARCH["hits"][0])
-            except OSError:
-                pass
-    hits = _SEARCH["hits"]
-    return hits[0] if len(hits) == 1 else None
+    return None
 
 
 def month_folder(y, m, root=None):
@@ -236,7 +152,7 @@ def locked(path):
     return os.path.exists(os.path.join(os.path.dirname(path), "~$" + os.path.basename(path)))
 
 
-QUIET_FROM, QUIET_TO = dt.time(14, 55), dt.time(15, 15)   # 15時の反映（管理者の PC・2分かからない）＋ OneDrive の行き来の余裕（20261010）
+QUIET_FROM, QUIET_TO = dt.time(14, 55), dt.time(15, 15)   # 15時の反映（管理者の PC・2分かからない）＋ 余裕（20261010）
 
 
 def in_quiet_window(now=None):
@@ -251,7 +167,7 @@ QUIET_MESSAGE = ("いまは 14時55分〜15時15分 なので取り込めませ�
 
 
 def is_official(path):
-    """SharePoint の「当直勤務表_正本」の下のファイルか（正本。14:55〜15:15 の書き込み止めの対象）。"""
+    """「当直勤務表_正本」の下のファイルか（正本。14:55〜15:15 の書き込み止めの対象）。"""
     p = os.path.normcase(os.path.abspath(path))
     for r in dtx_roots():
         r = os.path.normcase(os.path.abspath(r))
@@ -673,7 +589,7 @@ def write_com(path, writes, log=print):
 def apply_import(plan, target_path, log=print, backup=True, frames=None, now=None):
     """計画どおりに正本へ写す。正本を _上書き履歴\\ へ写す → ローカルの写しに書く → 読み戻して確かめる → 正本を差し替える。
     戻り: {rows, cells, backup}。何もできないときは ManualImportError（正本は元のまま）。
-    SharePoint の正本には 14:55〜15:15 は書かない（15時の反映と重ねない。20260925・20261010 に縮めた）。"""
+    正本には 14:55〜15:15 は書かない（15時の反映と重ねない。20260925・20261010 に縮めた）。"""
     import dtx14_daily_sync as S
     import dtx14_fill as F
     writes = plan["writes"]
@@ -687,7 +603,6 @@ def apply_import(plan, target_path, log=print, backup=True, frames=None, now=Non
         raise ManualImportError("計画を作った正本と書く先が違います")
     if locked(target_path):
         raise ManualImportError(f"正本がいま Excel で開かれています（閉じてからもう一度押してください）: {target_path}")
-    S.hydrate(target_path)
     st0 = os.stat(target_path)
     work_dir = tempfile.mkdtemp(prefix="dtx14_manual_")
     work = os.path.join(work_dir, "work" + os.path.splitext(target_path)[1])
@@ -727,7 +642,7 @@ def apply_import(plan, target_path, log=print, backup=True, frames=None, now=Non
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--month", required=True, help="YYYY-MM")
-    ap.add_argument("--target", default=None, help="正本（省略=SharePoint の同期フォルダの その月の正本）")
+    ap.add_argument("--target", default=None, help="正本（省略=共有フォルダの その月の正本）")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--dept", action="append", default=None,
                     help="取り込む部署（A列の名前。何度でも。どのファイルにも同じに効く）。省略=既定（空でなく正本と違う部署）")

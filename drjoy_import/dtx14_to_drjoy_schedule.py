@@ -342,7 +342,7 @@ def apply_day_off(rows, offs, plan_code, skip, log, plan_next=None, run_start=No
 def build(folder, out_path, dtx14=None, resolve=None, plan_xlsx=None,
           tougou_codes=None, staffs_csv=None, ake=True, force=None,
           duty=None, plan=None, extra_codes=None, busy=None, day_off=None, plan_next_xlsx=None):
-    """dtx14 を渡すとそのファイルを使う（SharePointの同期が遅れるので実体を渡せるように）。
+    """dtx14 を渡すとそのファイルを使う（正本とは別の写しを渡せるように）。
 
     20260923 月の途中の当直交代（tools/drjoy_kotai_sync.py）のための入口:
       duty        = {氏名キー: {日付: (許可なしか, "昼"/"夜"/"昼夜")}} を直接渡す（DTX14 を読まない）

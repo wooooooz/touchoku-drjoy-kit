@@ -1,0 +1,8 @@
+{
+  "smtp_host": "",
+  "smtp_port": 25,
+  "starttls": false,
+  "from": "touchoku@example.ac.jp",
+  "user": "",
+  "password_env": "TOUCHOKU_SMTP_PASSWORD"
+}

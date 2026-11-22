@@ -58,10 +58,22 @@ function Get-OkPath([string[]]$Lines) {
     return $null
 }
 
-# One alert mail through Outlook COM.
+# Send one mail over SMTP through tools\mail_send.py (settings: tools\mail_settings.json).
+# Returns the script's last output line ("SENT: ..." / "NOT SENT: ..." / "FAILED: ...").
+function Send-SmtpMail([string]$To, [string]$Subject, [string]$Body,
+                       [string]$MailScript = (Join-Path $PSScriptRoot '..\..\tools\mail_send.py')) {
+    try {
+        $env:PYTHONIOENCODING = 'utf-8'
+        $out = @($Body | & (Get-PythonPath) -X utf8 $MailScript --to $To --subject $Subject 2>&1 | ForEach-Object { "$_" })
+        return ($out | Select-Object -Last 1)
+    } catch {
+        return "FAILED: $($_.Exception.Message)"
+    }
+}
+
+# One alert mail (SMTP).
 # 20261020 (管理者): mail to 管理者 ends its subject with "※自動送信" like every other
-# automatic mail; -Contact names who to ask,
-# at the end of the body; the sent copy is not kept in Sent Items.
+# automatic mail; -Contact names who to ask, at the end of the body.
 function Send-AlertMail([string]$To, [string]$Subject, [string]$Body, [switch]$NoMail, [string]$Contact) {
     $tag = '※自動送信'
     if ($To -match 'user003@|admin@' -and $Subject -notmatch [regex]::Escape($tag)) { $Subject = "$Subject $tag" }
@@ -71,16 +83,6 @@ function Send-AlertMail([string]$To, [string]$Subject, [string]$Body, [switch]$N
         Write-Host $Body
         return
     }
-    try {
-        $ol = New-Object -ComObject Outlook.Application
-        $mail = $ol.CreateItem(0)
-        $mail.To = $To
-        $mail.Subject = $Subject
-        $mail.Body = $Body
-        $mail.DeleteAfterSubmit = $true
-        $mail.Send()
-        Write-TaskLog "mail sent to ${To}: $Subject"
-    } catch {
-        Write-TaskLog "mail FAILED: $($_.Exception.Message)"
-    }
+    $r = Send-SmtpMail -To $To -Subject $Subject -Body $Body
+    Write-TaskLog "mail to ${To}: $Subject -> $r"
 }

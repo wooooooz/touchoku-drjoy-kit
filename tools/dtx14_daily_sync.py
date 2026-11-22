@@ -3,11 +3,11 @@
 
 管理者 2026-09-22 決定:
   - 各科は月途中の交代もアプリで出し直す。管理側（管理者の PC）が毎日 15:00 に共有マスターを読み、
-    Dr.JOY 投入の処理が読む現物 `当直勤務表_正本\\R8.N月 当直勤務表\\★R8.N月用 DTX14*.xlsm`（SharePoint 同期フォルダ）
+    Dr.JOY 投入の処理が読む現物 `当直勤務表_正本\\R8.N月 当直勤務表\\★R8.N月用 DTX14*.xlsm`（MASTER_ROOT の共有フォルダ）
     の診療科の行を上書きする（dtx14_fill.run_master。人別3シートも書く）。
   - 反映後、当直表2シート（ファースト=A4横／セカンド以下=A3横）を PDF にして
-    `当直表チーム\\公開用\\当直勤務表_R8年N月.pdf` に置く。置くのは 前月・今月・来月 の2〜3本だけ。
-    （SharePoint の共有リンクを各科に配る＝閲覧のみ）
+    `MASTER_ROOT\\公開用\\当直勤務表_R8年N月.pdf` に置く。置くのは 前月・今月・来月 の2〜3本だけ。
+    （公開用フォルダは各科に読み取りだけで共有する）
 
 対象の月 = 前月・今月・来月。DTX14 への書き込みは SYNC_FROM（2026-11）以降の月だけ（10月は予行で事務担当の手作業の現物）。
 PDF は対象の月のファイルがあれば書き込みの有無にかかわらず作る。
@@ -25,13 +25,13 @@ PDF の作業用の写し（人別シートにログインIDと職員コード�
 20260923 第2陣（安全策）:
   - 正本を途中で書き換えない。dtx14_fill.run_master がローカルの写しに全部書いて読み戻しの突合 ✅ のときだけ差し替える。
     書いている間に正本が Excel で開かれた／更新された（mtime・大きさが変わった）ら差し替えない（guard）。
-  - 失敗（月の書き込み・PDF・交代記録・本番の共有やログに届かない）と OneDrive の競合コピーは、最後に1通だけ
-    user003@example.ac.jp へ警報メール（Outlook COM）。
+  - 失敗（月の書き込み・PDF・交代記録・本番の共有やログに届かない）と正本の競合コピーは、最後に1通だけ
+    user003@example.ac.jp へ警報メール（SMTP。mail_send.py・設定は mail_settings.json）。
     （当初は「件名に ※自動送信 を付けない＝振り分けで埋もれないように」としていたが、管理者が 20261012・20261020 に
     撤回した＝受信トレイのほうが埋もれる。いまは管理者だけ宛ての自動メールにはすべて付ける。下の 20261020 を参照）
-    送信は ALERT_SENDER を差し替えればテストで止められる。Outlook が使えなくてもログに残して落ちない。
+    送信は ALERT_SENDER を差し替えればテストで止められる。メールを送れなくても（設定が無いときも）ログに残して落ちない。
   - ログは本番の 管理ツール\\log\\ に加えてローカル（%LOCALAPPDATA%\\Touchoku\\log\\）にも書く（共有に届かない日も残る）。
-  - 停止スイッチ: 本番の 管理ツール\\ か 月の SharePoint フォルダに STOP_DTX14_SYNC.txt があれば、その月は DTX14 に書かない
+  - 停止スイッチ: 本番の 管理ツール\\ か 正本の月フォルダに STOP_DTX14_SYNC.txt があれば、その月は DTX14 に書かない
     （PDF は作る）。悪い日のあとに _上書き履歴\\ から戻している間に上書きされないように。
   - 書いたあと、月フォルダに正本の競合コピー（〜-PC名.xlsm・〜 - コピー・〜 (1)。1日以内）があれば警告してメールする。
 
@@ -66,20 +66,19 @@ PDF の作業用の写し（人別シートにログインIDと職員コード�
   - SYNC_FROM 以降の書く月に共有マスターが無い → 失敗（以前は「書かない」で成功扱い）。
   - 競合コピーの新しさを 24 → 72 時間に。書く前にも見る（書き込みが失敗した日も知らせる）。
   - PDF はローカルの作業フォルダに書き、公開用フォルダへは一時名で写してから差し替える。残った一時ファイル（~*_pdf_*.tmp・以前の *.tmp.pdf）は cleanup_public が消す。
-  - OneDrive が動いていなければ警告（SharePoint の正本・公開 PDF が更新されない）。check_roots が _STATE["root_warn"] に積む。
   - 毎日の見回り（置き場・当番当直・後からの承認）は --month を付けない回（タスクの本番の回）だけ。
 
 20260927（管理者: アプリの名簿 = Dr.JOY の所属医師の申告）:
   - 所属の変更メール（shozoku_notice。事務担当へ・cc 管理者・甲野・己野・事務担当2）は、15時の回では送らない。
     10分おきの回（kotai_record --quick）が月末の日と毎週水曜の朝9時に、来月の分だけ送る（morning_shozoku_notice。20260927）。
-  - outlook_send に cc（省略可）を足した。
+  - send_mail に cc（省略可）を足した。
 
 20261020（管理者: 管理者だけ宛ての自動メールの書式）:
-  - outlook_send が宛先（To と CC）を見て、全員が管理者（user003 / admin）のときだけ
-    件名の末尾に「 ※自動送信」（付いていなければ）・本文の最後の行に「問い合わせ先: 当直勤務表の担当」を付け、DeleteAfterSubmit で送信済みアイテムに残さない。
+  - send_mail が宛先（To と CC）を見て、全員が管理者（user003 / admin）のときだけ
+    件名の末尾に「 ※自動送信」（付いていなければ）・本文の最後の行に「問い合わせ先: 当直勤務表の担当」を付ける。
     対象 = 【警報】15時の反映・【警報】所属の変更メールを送れませんでした・【お知らせ】置き場を作りました・
     kotai_record の見張りの【警報】。事務へのお知らせ（CLERK_TO）と所属の変更メール（事務担当宛て・cc つき）は変えない。
-    1日1通の判定は送信済みアイテムを見ず、状態ファイル（shozoku_notice_day.json・watchdog.json）で行っている。
+    1日1通の判定は状態ファイル（shozoku_notice_day.json・watchdog.json）で行っている。
 
 usage: python -X utf8 tools\\dtx14_daily_sync.py [--dry-run] [--no-fill] [--month 2026-11 ...]
 起動: tools\\dtx14_daily_sync.bat（タスク スケジューラ「当直勤務表_DTX14反映」毎日 15:00・管理者の PC）
@@ -104,9 +103,9 @@ import importlib.util         # noqa: E402
 # Teams chat links on the public PDF are optional (20261122): without tools/pdf_links.py the PDF is published plainly, with no warning.
 HAS_PDF_LINKS = importlib.util.find_spec("pdf_links") is not None
 
-SYNC_ROOT = r"C:\tools\touchoku\sharepoint"
-DTX_ROOT = os.path.join(SYNC_ROOT, "当直勤務表_正本")
-PUBLIC_DIR = os.path.join(SYNC_ROOT, "公開用")
+MASTER_ROOT = r"\\fileserver\share$\当直表"   # 当直表（Excel）の正本と公開用 PDF を置く共有フォルダ（ふつうのファイル共有）
+DTX_ROOT = os.path.join(MASTER_ROOT, "当直勤務表_正本")
+PUBLIC_DIR = os.path.join(MASTER_ROOT, "公開用")
 PROD_ROOT = r"\\fileserver\share$\00_DrJOY\当直勤務表"
 SYNC_FROM = (2026, 11)                     # この月から DTX14 へ書く（10月は予行）
 HISTORY = "_上書き履歴"
@@ -124,13 +123,13 @@ LOCAL_LOG = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~
 ALERT_TO = "user003@example.ac.jp"
 CLERK_TO = ["user004@example.ac.jp", "user005@example.ac.jp"]   # 事務担当・事務担当2（自分で直せることだけ。管理者 20260925）
 CONFLICT_WITHIN = 72 * 3600                # 競合コピーとみなす新しさ（秒。20260926: 24 → 72 時間＝週末をまたいでも気づく）
-# 正本の名前（空白を除く）のあとに付く競合コピーの印: -PC名（OneDrive・Office。-PC名-2 も）／-コピー（エクスプローラー）／(1)
+# 正本の名前（空白を除く）のあとに付く競合コピーの印: -PC名（同期ソフト・Office。-PC名-2 も）／-コピー（エクスプローラー）／(1)
 CONFLICT_RE = re.compile(r"(?:-(?:コピー|copy|Copy)|-[A-Za-z0-9][A-Za-z0-9_-]*|\(\d+\)|（\d+）)(?:\(\d+\)|（\d+）)?")
 
 _STATE = {"share_err": None, "run": [],  # 共有のログに書けなかった理由／この回のログ（メールの本文に使う）
           "clerk": [],                     # 事務へのお知らせ [((年, 月), やさしい文)]（20260925）
           "dtx_hits": {},                  # dtx_file が見つけた正本の名前の候補 {(年, 月): [パス]}
-          "root_warn": []}                 # check_roots が見つけた警告（OneDrive が動いていない。20260926）
+          "root_warn": []}                 # check_roots が見つけた警告（失敗ではないもの）
 
 
 def clerk_note(y, m, text):
@@ -214,21 +213,6 @@ def master_file(y, m):
     return os.path.join(PROD_ROOT, f"R{reiwa(y)}年{m}月", "master", f"当直予定表_R{reiwa(y)}年{m}月.json")
 
 
-def hydrate(path):
-    """OneDrive の「ファイル オンデマンド」で中身がクラウドにしか無いファイルは Excel が開けない
-    （『アクセスできません』）。読み切ればローカルに落ちてくる。"""
-    for i in range(3):
-        try:
-            with open(path, "rb") as f:
-                while f.read(1 << 20):
-                    pass
-            return True
-        except OSError as e:
-            log(f"  ダウンロード待ち ({i + 1}/3): {e}")
-            time.sleep(10)
-    return False
-
-
 def locked(path):
     return os.path.exists(os.path.join(os.path.dirname(path), "~$" + os.path.basename(path)))
 
@@ -249,7 +233,7 @@ def backup(path):
 
 
 def stop_file(month_dir):
-    """停止スイッチ（STOP_DTX14_SYNC.txt）の場所。本番の 管理ツール\\ か 月の SharePoint フォルダ。無ければ None。"""
+    """停止スイッチ（STOP_DTX14_SYNC.txt）の場所。本番の 管理ツール\\ か 正本の月フォルダ。無ければ None。"""
     for d in (ADMIN_DIR, month_dir):
         p = os.path.join(d, STOP_NAME)
         try:
@@ -265,7 +249,7 @@ def _nospace(t):
 
 
 def conflict_copies(month_dir, master_path, now=None, within=CONFLICT_WITHIN):
-    """正本の競合コピー（OneDrive・Office が作る『名前-PC名.xlsm』、エクスプローラーの『名前 - コピー』、『名前 (1)』）で、
+    """正本の競合コピー（同期ソフト・Office が作る『名前-PC名.xlsm』、エクスプローラーの『名前 - コピー』、『名前 (1)』）で、
     within 秒以内に作られた／更新されたものの名前。〜_0902〆版・〜（事務担当2） のような人が付けた名前は拾わない。"""
     now = now or time.time()
     stem = _nospace(os.path.splitext(os.path.basename(master_path))[0])
@@ -300,7 +284,7 @@ def note_conflicts(y, m, d, path, warn):
         return cc
     item = f"R{reiwa(y)}年{m}月 競合コピー: {'、'.join(cc)}（{d}）"
     if item not in warn:
-        log(f"  ⚠ 正本の競合コピーがある（OneDrive）: {cc} → 中身を正本と見比べてください")
+        log(f"  ⚠ 正本の競合コピーがある: {cc} → 中身を正本と見比べてください")
         warn.append(item)
     clerk_note(y, m, f"当直勤務表（DTX14）の写し（{'、'.join(cc)}）ができています。"
                      "2か所で同時に書いたときにできるものです。写しの方には書き込まず、管理者に知らせてください。")
@@ -377,11 +361,10 @@ def fill_month(y, m, path, master, dry):
     if dry:
         log(f"  (dry-run) fill: {master if isinstance(master, str) else '承認済みの状態'} → {path}")
         return True
-    hydrate(path)
     bak = backup(path)
     log(f"  退避: {bak}")
     st0 = os.stat(path)
-    # 雛形の写しはローカルに（20260923 第2陣: 以前は SharePoint の _上書き履歴\ に置いていた）
+    # 雛形の写しはローカルに（20260923 第2陣: 以前は正本の月フォルダの _上書き履歴\ に置いていた）
     work_dir = tempfile.mkdtemp(prefix="dtx14_tpl_")
     tmp = os.path.join(work_dir, "_template.xlsm")
     shutil.copy2(path, tmp)
@@ -439,9 +422,8 @@ def export_pdf(y, m, path, dry):
     if dry:
         log(f"  (dry-run) pdf: {path} → {out}")
         return out
-    hydrate(path)
-    # 現物は誰かが開いていたり OneDrive が掴んでいたりして Excel が開けないことがある（9月で実測）→ 写しから作る
-    # ⚠ 写しは公開用フォルダに置かない（全科に閲覧で共有され OneDrive が上げる。人別シートにログインIDと職員コードがある）
+    # 現物は誰かが開いていて Excel が開けないことがある（9月で実測）→ 写しから作る
+    # ⚠ 写しは公開用フォルダに置かない（全科に閲覧で共有される。人別シートにログインIDと職員コードがある）
     work_dir = tempfile.mkdtemp(prefix="dtx14_pdf_")
     work = os.path.join(work_dir, "_work.xlsm")
     xl = None
@@ -938,33 +920,13 @@ def run_kotai(failed, warn):
     return res
 
 
-ONEDRIVE_WARN = "OneDrive が動いていません。SharePoint の正本・公開 PDF が更新されません"
-
-
-def onedrive_running():
-    """OneDrive.exe が動いているか。True/False。確かめられなければ None（警告しない）。"""
-    import subprocess
-    try:
-        r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq OneDrive.exe", "/FO", "CSV", "/NH"], capture_output=True,
-                           text=True, encoding="cp932", errors="replace", timeout=30,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if r.returncode != 0:
-        return None
-    return "onedrive.exe" in (r.stdout or "").lower()
-
-
 def check_roots():
-    """本番の共有と SharePoint の同期フォルダに届くか。届かないものの説明のリスト（失敗）。
-    20260926: OneDrive が動いていなければ _STATE["root_warn"] に警告を積む（失敗ではない。main が警告に回す）。"""
+    """本番の共有と正本の共有フォルダに届くか。届かないものの説明のリスト（失敗）。"""
     bad = []
     if not os.path.isdir(PROD_ROOT):
         bad.append(f"本番の共有に届かない（{PROD_ROOT}）→ マスターが読めず DTX14 に書けない")
     if not os.path.isdir(DTX_ROOT):
-        bad.append(f"SharePoint の同期フォルダが無い（{DTX_ROOT}）")
-    if onedrive_running() is False:
-        _STATE["root_warn"].append(ONEDRIVE_WARN)
+        bad.append(f"正本の共有フォルダに届かない（{DTX_ROOT}）")
     return bad
 
 
@@ -1058,35 +1020,26 @@ def admin_mail(subject, body):
     return subject, body
 
 
-def outlook_send(to, subject, body, cc=None):
-    """Outlook COM で1通送る（管理者の PC・対話ログオンのタスクで動く）。cc = 「; 」区切りの宛先（20260927。省略可）。
-    20261020 管理者: 宛先（To と CC）が管理者だけのときは、件名の末尾に ※自動送信・本文の最後の行に問い合わせ先を付け、
-    送信済みアイテムに残さない（DeleteAfterSubmit）。ほかの人が入るメール（事務へのお知らせ・所属の変更メール）は従来どおり。"""
-    import win32com.client
-    me_only = admin_only(to, cc)
-    if me_only:
+def send_mail(to, subject, body, cc=None):
+    """SMTP で1通送る（mail_send.py。設定は mail_settings.json・無ければ mail_send.MailNotConfigured）。
+    cc = 「; 」区切りの宛先（20260927。省略可）。
+    20261020 管理者: 宛先（To と CC）が管理者だけのときは、件名の末尾に ※自動送信・本文の最後の行に問い合わせ先を付ける。
+    ほかの人が入るメール（事務へのお知らせ・所属の変更メール）は従来どおり。"""
+    import mail_send
+    if admin_only(to, cc):
         subject, body = admin_mail(subject, body)
-    ol = win32com.client.Dispatch("Outlook.Application")
-    mail = ol.CreateItem(0)                  # olMailItem
-    mail.To = to
-    if cc:
-        mail.CC = cc
-    mail.Subject = subject
-    mail.Body = body
-    if me_only:
-        mail.DeleteAfterSubmit = True        # do not keep a copy in Sent Items (mail to 管理者 only)
-    mail.Send()
+    mail_send.send(to, subject, body, cc=cc)
 
 
-ALERT_SENDER = outlook_send                 # テストでは差し替える（本物のメールを送らない）
+ALERT_SENDER = send_mail                    # テストでは差し替える（本物のメールを送らない）
 
 
 def send_cc(to, subject, body, cc=None):
     """cc つきで1通（所属の変更メール。20260927）。cc は宛先のリストか「; 」区切り。
     ALERT_SENDER がテストで差し替えられていれば、本物は送らずにそちらへ渡す（宛先に cc を書き足す）。"""
     cc = "; ".join(cc) if isinstance(cc, (list, tuple)) else (cc or "")
-    if ALERT_SENDER is outlook_send:
-        return outlook_send(to, subject, body, cc=cc)
+    if ALERT_SENDER is send_mail:
+        return send_mail(to, subject, body, cc=cc)
     return ALERT_SENDER(f"{to}; cc: {cc}" if cc else to, subject, body)
 
 
@@ -1197,7 +1150,7 @@ def notify(failed, warn, notes, dry):
         log(f"  警報メールを送った: {ALERT_TO}『{subject}』")
         return "警報メール送信済み"
     except Exception as e:
-        log(f"  ✗ 警報メールを送れない（Outlook）: {type(e).__name__}: {e}")
+        log(f"  ✗ 警報メールを送れない: {type(e).__name__}: {e}")
         return "警報メール送信失敗"
 
 
@@ -1233,7 +1186,7 @@ def clerk_notify(items, dry):
         log(f"  事務へのお知らせを送った: {'; '.join(CLERK_TO)}『{subject}』")
         return "事務へのお知らせ送信済み"
     except Exception as e:
-        log(f"  ✗ 事務へのお知らせを送れない（Outlook）: {type(e).__name__}: {e}")
+        log(f"  ✗ 事務へのお知らせを送れない: {type(e).__name__}: {e}")
         return "事務へのお知らせ送信失敗"
 
 
@@ -1294,9 +1247,7 @@ def new_month_mail(y, m, made, notes):
         out += [f"■ アプリの月フォルダ（提出の締切 {N.deadline_for(y, m)}）",
                 os.path.join(PROD_ROOT, f"R{r}年{m}月"), ""]
     if tname or kname:
-        # 管理者の PC の OneDrive のパスはお二人には意味がないので、SharePoint の中の場所で書く
-        out.append(f"■ SharePoint「{os.path.basename(os.path.dirname(DTX_ROOT))}」"
-                   f" {os.path.basename(DTX_ROOT)} ＞ R{r}.{m}月 当直勤務表")
+        out.append(f"■ 正本の置き場 {os.path.join(DTX_ROOT, f'R{r}.{m}月 当直勤務表')}")
         if tname:
             out.append(f"・{tname}（正本。診療科の行は毎日15時に自動で書き込みます）")
         if kname:
@@ -1312,7 +1263,7 @@ def new_month_mail(y, m, made, notes):
 
 
 def maybe_new_month(dry, today=None):
-    """毎日（20260926。以前は毎月1〜5日だけ）: 次の次の月と、欠けていれば来月の置き場（アプリの月フォルダ＋SharePoint の
+    """毎日（20260926。以前は毎月1〜5日だけ）: 次の次の月と、欠けていれば来月の置き場（アプリの月フォルダ＋正本の共有フォルダの
     DTX14 雛形＋【診療部科名】の写し）を揃える（管理者 20260923）。無いものだけ作る。SYNC_FROM より前の月は触らない。
     戻り: (作ったもの[], 知らせること[], 失敗[])。作ったら【お知らせ】メール。作れなければ失敗（毎日）。
     知らせること = new_month の知らせ（ACL の失敗・当番当直が無い）と、6日を過ぎても（来月はいつでも）まだ欠けているもの。"""
@@ -1382,7 +1333,7 @@ def main():
         for msg in check_roots():
             log(f"  ✗ {msg}")
             failed.append(msg)
-        for msg in _STATE["root_warn"]:          # OneDrive が動いていない（20260926）
+        for msg in _STATE["root_warn"]:          # 届くが気になること（失敗ではない）
             log(f"  ⚠ {msg}")
             if msg not in warn:
                 warn.append(msg)
