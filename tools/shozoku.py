@@ -12,7 +12,7 @@ r"""shozoku.py — Dr.JOY の所属（スタッフ所属履歴）と、所属を
     日付付きで入れている（ほかの科の異動も入っている＝11/1 救急部→放射線科・11/16 他院→脳神経外科など）。
     そこで初期研以外も「今日より後に始まる組」（予定）だけは見る。今日以前に始まった組は今日の staff CSV が正。
     ただし「他院」の組は見ない（2026-09-06 決定: 他院は初期研だけ。専攻医は院外研修中も各科の所属のまま）。
-    初期研以外で他院にいる人・他院の予定がある人は ingai_violations() で拾い、事務担当へのメールで知らせる。
+    初期研以外で他院にいる人・他院の予定がある人の点検は、追加機能 extras/shozoku_notice（ingai_violations）にある。
 
 所属履歴の置き場 = 本番の 管理ツール\所属履歴\所属履歴_YYYY.xlsx（毎日 3:30 の名簿更新で上書き。11〜12月は翌年の分も置く。
 20261009 に 名簿\ から移した＝名簿\ は全職員が読めるが、所属履歴には医師以外の職員コード・ログインID・所属の移り変わりが入っている）。
@@ -187,24 +187,6 @@ class History:
         out = []
         for y in range(self.today.year, date.year + 1):
             out += [x for x in self.year_pairs(y).get(k, []) if self.today < x[0] <= date and not is_ingai(x[1])]
-        return out
-
-    def ingai_violations(self, until):
-        """初期研以外の医師で、今日の所属が他院の人と、until までに他院に移る予定の組がある人
-        （2026-09-06 決定: 他院は初期研だけ）。戻り: [(氏名, 職名, 説明)] かな順。"""
-        out = []
-        for k, p in sorted(self.people.items(), key=lambda kv: (kv[1].get("kana") or "", kv[0])):
-            if not p.get("is_doctor", True) or C.rank_of(p.get("title")) == "初":
-                continue
-            what = []
-            if is_ingai(p.get("dept")):
-                what.append("今の所属が他院")
-            for y in range(self.today.year, until.year + 1):
-                for s_, dep, _n in sorted(self.year_pairs(y).get(k, [])):
-                    if self.today < s_ <= until and is_ingai(dep):
-                        what.append(f"{s_.month}/{s_.day} から他院の予定")
-            if what:
-                out.append((p.get("name") or k, p.get("title") or "", "・".join(what)))
         return out
 
     def dept_on(self, login, date, title=None):

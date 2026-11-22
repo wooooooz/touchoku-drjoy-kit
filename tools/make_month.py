@@ -35,8 +35,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import contract as C  # noqa: E402
-import bucho_roster  # noqa: E402
 import shozoku as SZ  # noqa: E402
+try:                  # 管理当直の初期メンバーは追加機能（extras/manager_roster。20261122）
+    import bucho_roster  # noqa: E402
+except ImportError:
+    bucho_roster = None
 
 WD_JP = ["月", "火", "水", "木", "金", "土", "日"]
 
@@ -152,7 +155,8 @@ def build_config(year, month, deadline, staffs_path, kikan_path=None, log=print,
     # 管理当直（管理者 20260923）: 管理当直アプリの名簿を初期メンバーにする。oncall=その人を選んだときの当/オの初期値
     fixed = {}
     try:
-        fixed[bucho_roster.OWNER] = bucho_roster.resolve(people, log=log)
+        if bucho_roster is not None:
+            fixed[bucho_roster.OWNER] = bucho_roster.resolve(people, log=log)
     except OSError as e:
         keep = (prev_fixed or {}).get(bucho_roster.OWNER)
         if keep:      # 20260925: 読めないだけで空にしない（前の config の初期メンバーをそのまま使う）

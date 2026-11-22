@@ -957,7 +957,7 @@ class App(tk.Tk):
 
 
 SELFCHECK_MODULES = (
-    "contract", "master_store", "month_setup", "make_month", "bucho_roster", "aggregate",
+    "contract", "master_store", "month_setup", "make_month", "aggregate",
     "new_month", "dtx14_daily_sync", "dtx14_split_rows", "dtx14_manual_import", "dtx14_fill", "dtx14_extract",
     "kotai_record", "set_acl", "duty_sheet", "sheet_style", "make_staff_csv",
     "openpyxl", "win32com.client", "pythoncom", "pywintypes", "win32timezone",

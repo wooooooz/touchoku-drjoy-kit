@@ -61,6 +61,7 @@ tools/          Python のツール一式（集約・月次の準備・当直表
 data/           枠マスタ（frames.json）・祝日（holidays.csv）・科の対応（dept_map.json）の見本
 drjoy/          Dr.JOY の画面操作（Playwright）。名簿の書き出し・勤務予定の取り込みなど
 drjoy_import/   当直表から Dr.JOY の取り込み用 xlsx を作る
+extras/         追加機能（既定では入っていない。要るものだけ tools/ などへ写す）
 docs/           導入の手引き
 ```
 

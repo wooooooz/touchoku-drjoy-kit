@@ -144,7 +144,7 @@ def daytime_oncall_only(path=None):
 
 
 def load_toban(path=None):
-    """data/toban.csv（tools/toban_extract.py が DTX14 の「当番当直」シートから作る）→ [(date, band, dept)]。
+    """data/toban.csv（手で作るか、追加機能 extras/toban の toban_extract.py が DTX14 の「当番当直」シートから作る。空なら当番当直なし）→ [(date, band, dept)]。
     当番当直 = その日・そのバンドの当直の要（管理者 20260922）。dept は DTX14 ファースト表の科名（dept_dtx14）。"""
     path = path or os.path.join(DATA, "toban.csv")
     out = []

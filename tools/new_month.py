@@ -76,12 +76,23 @@ def toban_has(y, m, path=None):
         return False
 
 
+def toban_used(path=None):
+    """data/toban.csv に1行でもあるか（当番当直を使っている病院か。20261122: 空なら当番当直の知らせを出さない）。"""
+    path = path or os.path.join(C.DATA, "toban.csv")
+    try:
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            return any((r.get("date") or "").strip() for r in csv.DictReader(f))
+    except OSError:
+        return False
+
+
 def toban_note(y, m, path=None):
-    """その月の当番当直が data/toban.csv に無ければ知らせる文。あれば None（20260926: 15時の反映が毎日の警報に載せる）。"""
-    if toban_has(y, m, path):
+    """その月の当番当直が data/toban.csv に無ければ知らせる文。あれば None（20260926: 15時の反映が毎日の警報に載せる）。
+    toban.csv が空（当番当直を使わない）なら None（20261122）。"""
+    if not toban_used(path) or toban_has(y, m, path):
         return None
     return (f"R{y - 2018}.{m}月の当番当直が data/toban.csv にありません（管理者が作って渡す。"
-            f"DTX14 の「当番当直」シートにも入れる）")
+            f"DTX14 の「当番当直」シートにも入れる。表を作る道具は追加機能 extras/toban）")
 
 
 # ---------------------------------------------------------------- アプリの月フォルダ（本番共有）

@@ -80,6 +80,11 @@ PDF の作業用の写し（人別シートにログインIDと職員コード�
     kotai_record の見張りの【警報】。事務へのお知らせ（CLERK_TO）と所属の変更メール（事務担当宛て・cc つき）は変えない。
     1日1通の判定は状態ファイル（shozoku_notice_day.json・watchdog.json）で行っている。
 
+20261122（公開版）: この病院の運用に合わせた次の手順は追加機能にした（extras/。tools/ に写したときだけ動き、無ければ黙って飛ばす）:
+  管理当直の名簿の点検（manager_roster）・職員コードの見回り（strip_codes）・院内掲示板への掲載（wp_publish）・
+  所属の変更メール（shozoku_notice）・Excel の速さの点検（excel_speed）・開いている PDF のタブを閉じる（close_pdf_tab）・
+  公開用 PDF の Teams のリンク（teams_links）。事務へのお知らせは CLERK_TO が空なら送らない（既定は空）。
+
 usage: python -X utf8 tools\\dtx14_daily_sync.py [--dry-run] [--no-fill] [--month 2026-11 ...]
 起動: tools\\dtx14_daily_sync.bat（タスク スケジューラ「当直勤務表_DTX14反映」毎日 15:00・管理者の PC）
 """
@@ -100,8 +105,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import contract as C          # noqa: E402
 import importlib.util         # noqa: E402
 
+
+def has_extra(name):
+    """True when an optional feature from extras/ has been copied into tools/ (20261122). Without it the step is skipped quietly."""
+    return importlib.util.find_spec(name) is not None
+
+
 # Teams chat links on the public PDF are optional (20261122): without tools/pdf_links.py the PDF is published plainly, with no warning.
-HAS_PDF_LINKS = importlib.util.find_spec("pdf_links") is not None
+HAS_PDF_LINKS = has_extra("pdf_links")
 
 MASTER_ROOT = r"\\fileserver\share$\当直表"   # 当直表（Excel）の正本と公開用 PDF を置く共有フォルダ（ふつうのファイル共有）
 DTX_ROOT = os.path.join(MASTER_ROOT, "当直勤務表_正本")
@@ -121,7 +132,9 @@ SHARE_LOG = os.path.join(ADMIN_DIR, "log", "dtx14_daily_sync.log")
 LOCAL_LOG = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Touchoku", "log",
                          "dtx14_daily_sync.log")
 ALERT_TO = "user003@example.ac.jp"
-CLERK_TO = ["user004@example.ac.jp", "user005@example.ac.jp"]   # 事務担当・事務担当2（自分で直せることだけ。管理者 20260925）
+# 事務へのお知らせの宛先（自分で直せることだけ。管理者 20260925）。空なら事務には送らない（20261122: 公開版の既定は空）。
+# 例: CLERK_TO = ["user004@example.ac.jp", "user005@example.ac.jp"]
+CLERK_TO = []
 CONFLICT_WITHIN = 72 * 3600                # 競合コピーとみなす新しさ（秒。20260926: 24 → 72 時間＝週末をまたいでも気づく）
 # 正本の名前（空白を除く）のあとに付く競合コピーの印: -PC名（同期ソフト・Office。-PC名-2 も）／-コピー（エクスプローラー）／(1)
 CONFLICT_RE = re.compile(r"(?:-(?:コピー|copy|Copy)|-[A-Za-z0-9][A-Za-z0-9_-]*|\(\d+\)|（\d+）)(?:\(\d+\)|（\d+）)?")
@@ -497,9 +510,12 @@ CLOSE_TAB_PS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "close_p
 def release_pdf(out):
     """out を開いているビューアーの、そのタブだけを閉じる（tools/close_pdf_tab.ps1。UI Automation で「タブを閉じる」を押す）。
     20261009 管理者「15時前に強制的に閉じて」。PDF-XChange Editor はほかに60ほどのタブを開いているので、アプリごとは閉じない。
-    戻り: 手放されたか。失敗しても落ちない（とっておいて閉じられたら置く、の道に戻る）。"""
+    戻り: 手放されたか。失敗しても落ちない（とっておいて閉じられたら置く、の道に戻る）。
+    20261122: close_pdf_tab.ps1 は追加機能（extras/close_pdf_tab）。tools/ に無ければ何もしない。"""
     import json as _json
     import subprocess
+    if not os.path.isfile(CLOSE_TAB_PS):
+        return False
     pwsh = shutil.which("pwsh") or r"C:\Program Files\PowerShell\7\pwsh.exe"
     try:
         r = subprocess.run([pwsh, "-NoProfile", "-NonInteractive", "-File", CLOSE_TAB_PS, "-Path", out],
@@ -764,7 +780,10 @@ BUCHO_STATE = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser(
 def bucho_check(months, state_path=None):
     """管理当直の名簿で Dr.JOY の医師と結び付かない部長を、事務担当・事務担当2へのお知らせに積む（20261028 管理者:
     事務担当が自分で気づけるように）。その月の「管理当直」の名簿に同じ姓の医師がいれば、もう足してあるとみなして知らせない。
-    同じ月・同じ部長は1回だけ（BUCHO_STATE に覚える）。読めなくても落ちない（ログに残すだけ）。"""
+    同じ月・同じ部長は1回だけ（BUCHO_STATE に覚える）。読めなくても落ちない（ログに残すだけ）。
+    20261122: bucho_roster は追加機能（extras/manager_roster）。tools/ に無ければ何もしない。"""
+    if not has_extra("bucho_roster"):
+        return []
     import bucho_roster as B
     state_path = state_path or BUCHO_STATE
     try:
@@ -833,73 +852,6 @@ def run_rebind(months, warn):
             log(f"  名簿外の付け替え: R{reiwa(y)}年{m}月 {o} {n} → {lg.split('@')[0]}")
         for o, n, why in skipped:
             log(f"  名簿外のまま: R{reiwa(y)}年{m}月 {o} {n}（{why}）")
-
-
-XL_PROBE_N = 50              # 空のブックのセルに書く回数
-XL_SLOW_SEC = 2.0            # これより遅ければ Windows 入力エクスペリエンスを再起動する（正常 約0.5秒・暴走中 約4秒）
-
-
-def excel_probe(n=XL_PROBE_N):
-    """Excel の COM 呼び出しの速さ = 空のブックのセルに n 回書く秒数（Excel の起動の時間は含めない）。"""
-    import win32com.client
-    xl = win32com.client.DispatchEx("Excel.Application")
-    try:
-        xl.Visible = False
-        xl.DisplayAlerts = False
-        wb = xl.Workbooks.Add()
-        ws = wb.Worksheets(1)
-        t = time.time()
-        for i in range(n):
-            ws.Cells(1 + i, 1).Value = i
-        sec = time.time() - t
-        wb.Close(SaveChanges=False)
-        return sec
-    finally:
-        xl.Quit()
-
-
-def restart_text_input():
-    """Windows 入力エクスペリエンス（TextInputHost.exe）を止める。Windows が数秒で起動し直す（20261028 実測）。"""
-    import subprocess
-    r = subprocess.run(["taskkill", "/F", "/IM", "TextInputHost.exe"], capture_output=True, timeout=30,
-                       stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    return r.returncode == 0
-
-
-def check_excel_speed(warn, probe=excel_probe, restart=restart_text_input, wait=5):
-    """Excel が遅ければ Windows 入力エクスペリエンスを再起動する（管理者 20261028）。
-    10/25 から TextInputHost が暴走して COM の呼び出しが約25倍遅くなり、15時の反映が3分→42分に延びた
-    。
-    再起動しても遅ければ警報に載せる（PC の再起動を勧める）。測れなければログだけ。"""
-    try:
-        sec = probe()
-    except Exception as e:
-        log(f"  ⚠ Excel の速さを測れない: {type(e).__name__}: {e}")
-        return None
-    if sec < XL_SLOW_SEC:
-        log(f"  Excel の速さ: セル{XL_PROBE_N}回 {sec:.2f}秒（正常）")
-        return sec
-    log(f"  ⚠ Excel が遅い: セル{XL_PROBE_N}回 {sec:.2f}秒 → Windows 入力エクスペリエンスを再起動する")
-    try:
-        ok = restart()
-    except Exception as e:
-        ok = False
-        log(f"  ⚠ 再起動に失敗: {type(e).__name__}: {e}")
-    time.sleep(wait)
-    try:
-        sec2 = probe()
-    except Exception as e:
-        log(f"  ⚠ 再起動のあと Excel の速さを測れない: {type(e).__name__}: {e}")
-        return None
-    if sec2 < XL_SLOW_SEC:
-        log(f"  再起動{'した' if ok else 'を試みた'} → セル{XL_PROBE_N}回 {sec2:.2f}秒（戻った）")
-    else:
-        msg = (f"Excel が遅いまま（セル{XL_PROBE_N}回 {sec:.2f}秒 → 入力エクスペリエンスの再起動後 {sec2:.2f}秒）。"
-               "15時の反映が長引くので、PC の再起動を")
-        log(f"  ⚠ {msg}")
-        if msg not in warn:
-            warn.append(msg)
-    return sec2
 
 
 def run_kotai(failed, warn):
@@ -1067,7 +1019,7 @@ def morning_shozoku_notice(now=None, state_path=None):
     送れなければ管理者へ1通知らせて、その日はやめる。戻り: "sent"／"skip"／"retry"／"gave-up"。"""
     now = now or dt.datetime.now()
     today = now.date()
-    if now.hour < SHOZOKU_HOUR:
+    if now.hour < SHOZOKU_HOUR or not has_extra("shozoku_notice"):    # 20261122: 追加機能 extras/shozoku_notice
         return "skip"
     import shozoku_notice as SN
     if not SN.targets_for(today, SYNC_FROM):
@@ -1162,7 +1114,7 @@ def clerk_subject(items):
 
 def clerk_body(items):
     """事務（事務担当・事務担当2）へのお知らせの本文。パス・エラーの細部は書かない。短い文で。"""
-    out = ["事務担当、事務担当2", "",
+    out = ["ご担当の方", "",
            "当直勤務表の、毎日15時の自動の書き込みで、見ていただきたいことがあります。", ""]
     for ym in sorted({ym for ym, _t in items}):
         out.append(f"■ R{reiwa(ym[0])}年{ym[1]}月分")
@@ -1241,7 +1193,7 @@ def new_month_mail(y, m, made, notes):
     app = any(x.startswith("アプリの月フォルダ") for x in made)
     tname = next((mm.group(1) for mm in (re.search(r"DTX14 の雛形 (.+?\.xlsm)", x) for x in made) if mm), "")
     kname = next((mm.group(1) for mm in (re.search(r"手入力の部署に配る写し (.+?\.xlsm)", x) for x in made) if mm), "")
-    out = ["事務担当、事務担当2", "",
+    out = ["ご担当の方", "",
            f"当直勤務表の自動処理です。R{r}年{m}月分の置き場を作りました。", ""]
     if app:
         out += [f"■ アプリの月フォルダ（提出の締切 {N.deadline_for(y, m)}）",
@@ -1254,7 +1206,7 @@ def new_month_mail(y, m, made, notes):
             out.append(f"・{kname}（手入力の部署に配る写し）")
         out.append("")
     if notes:
-        out.append("■ 管理者が対応すること（お二人の作業はありません）")
+        out.append("■ 管理者が対応すること（事務の方の作業はありません）")
         out += ["・" + ("当番当直の表がまだありません。" if "当番当直" in x and "toban.csv" in x else x) for x in notes]
         out.append("")
     out.append(CONTACT_LINE)
@@ -1299,8 +1251,9 @@ def maybe_new_month(dry, today=None):
             made_all += made
             subject, body = new_month_mail(y, m, made, ns)
             try:
-                ALERT_SENDER("; ".join(CLERK_TO), subject, body, cc=ALERT_TO)
-                log(f"  置き場のお知らせを送った: {'; '.join(CLERK_TO)}（cc {ALERT_TO}）『{subject}』")
+                to, cc = ("; ".join(CLERK_TO), ALERT_TO) if CLERK_TO else (ALERT_TO, None)   # 事務の宛先が無ければ管理者だけ（20261122）
+                ALERT_SENDER(to, subject, body, cc=cc)
+                log(f"  置き場のお知らせを送った: {to}{f'（cc {cc}）' if cc else ''}『{subject}』")
             except Exception as e:
                 log(f"  ✗ お知らせのメールを送れない: {e}")
         if failed_here:
@@ -1339,7 +1292,9 @@ def main():
                 warn.append(msg)
         # 当直交代申請.xlsx の承認を読んで交代記録を更新する。DTX14 に書く前に（今日の承認を今日反映。管理者 20260924）
         if daily and not a.dry_run:
-            check_excel_speed(warn)           # 遅ければ Windows 入力エクスペリエンスを再起動（20261028）
+            if has_extra("excel_speed"):      # 遅ければ Windows 入力エクスペリエンスを再起動（20261028。追加機能 extras/excel_speed）
+                import excel_speed
+                excel_speed.check_excel_speed(warn, log=log)
             run_rebind(months, warn)          # 名簿外の医師を本人に付け替える（交代記録の前に。20261028）
             bucho_check(months)               # 管理当直の名簿で結び付かない部長を事務へ（20261028）
         kotai = None if a.dry_run else run_kotai(failed, warn)
@@ -1377,8 +1332,11 @@ def main():
             # 全職員が読む config・予定表・_履歴 に職員コードが入っていれば消す（20261015 管理者。ふだんは0件で何もしない。
             #   開いたままの古いアプリが書き戻した分を拾う）。試験（置き場を差し替えた selftest）では本番を触らない
             try:
-                import strip_codes as SC
-                _n, bad = SC.strip_all(root=PROD_ROOT, log=log)
+                if has_extra("strip_codes"):        # 20261122: 追加機能 extras/strip_codes
+                    import strip_codes as SC
+                    _n, bad = SC.strip_all(root=PROD_ROOT, log=log)
+                else:
+                    bad = []
                 for b in bad:
                     msg = f"予定表などから職員コードを消せない: {b}"
                     log(f"  ⚠ {msg}")
@@ -1389,8 +1347,8 @@ def main():
             # 院内掲示板（WordPress）の当直勤務表のページに公開用の PDF を載せる（20261025 管理者。変わった月だけ上げ直す。
             #   資格情報が無ければ何もしない）
             try:
-                import wp_publish as WP
-                if "selftest" not in os.path.basename(sys.argv[0] if sys.argv else ""):   # 試験では本物の掲示板に書かない
+                if has_extra("wp_publish") and "selftest" not in os.path.basename(sys.argv[0] if sys.argv else ""):
+                    import wp_publish as WP         # 20261122: 追加機能 extras/wp_publish。試験では本物の掲示板に書かない
                     WP.publish(PUBLIC_DIR, log=log)
             except Exception as e:
                 msg = f"院内掲示板に当直勤務表を載せられない: {type(e).__name__}: {e}"

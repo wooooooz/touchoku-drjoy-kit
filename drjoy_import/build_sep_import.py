@@ -11,6 +11,7 @@
 ★20261028 引数で月とファイルを渡す形にした（以前は毎月この中のパスを書き換えていた）。
   救急科・小児科の当直の前後に外す日中勤務は、当直勤務表アプリの day_off_plan を正にする
   （管理者 2026-10-28）。--month を渡すと day_off_plan.py を走らせて一覧を作り、生成器に渡す。
+  20261122: day_off_plan は追加機能（extras/day_off）。入っていなければ以前の明けの削り（--no-day-off と同じ）で作る。
 
 使い方:
   python -X utf8 build_sep_import.py --month 2026-11 --dtx14 <DTX14の複製.xlsm>
@@ -53,7 +54,9 @@ def main():
     print("staffs :", os.path.basename(a.staffs))
 
     day_off = None
-    if not a.no_day_off:
+    if not a.no_day_off and not os.path.isfile(G.DAY_OFF_TOOL):
+        print("外す日中勤務の一覧: 追加機能（extras/day_off）が入っていないので、以前の明けの削りで作ります")
+    elif not a.no_day_off:
         day_off, notes = [], []
         nxt = f"{y + (m == 12)}-{m % 12 + 1:02d}"
         for mon in (a.month, nxt):      # 翌月の一覧は、月末の当直の明け（翌月1日など）のため

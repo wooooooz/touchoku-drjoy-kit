@@ -57,6 +57,25 @@ NON_DUTY_HEAD = "当直をしない部署の医師（「Dr.JOY所属」はその
 INGAI_HEAD = "初期研以外で他院にいる医師（「Dr.JOY所属」を各科に戻してください）"
 
 
+def ingai_violations(hist, until):
+    """（shozoku.History から移した。20261122）初期研以外の医師で、今日の所属が他院の人と、until までに他院に移る予定の組がある人
+    （2026-09-06 決定: 他院は初期研だけ）。戻り: [(氏名, 職名, 説明)] かな順。"""
+    out = []
+    for k, p in sorted(hist.people.items(), key=lambda kv: (kv[1].get("kana") or "", kv[0])):
+        if not p.get("is_doctor", True) or C.rank_of(p.get("title")) == "初":
+            continue
+        what = []
+        if SZ.is_ingai(p.get("dept")):
+            what.append("今の所属が他院")
+        for y in range(hist.today.year, until.year + 1):
+            for s_, dep, _n in sorted(hist.year_pairs(y).get(k, [])):
+                if hist.today < s_ <= until and SZ.is_ingai(dep):
+                    what.append(f"{s_.month}/{s_.day} から他院の予定")
+        if what:
+            out.append((p.get("name") or k, p.get("title") or "", "・".join(what)))
+    return out
+
+
 def reiwa_label(y, m):
     return f"R{y - 2018}年{m}月"
 
@@ -250,7 +269,7 @@ def month_items(y, m, master, prev_master, hist, frames=None, dept_map=None, tol
                 week.append({"owner": o, "line": line, "tk": tk, "login": mem.get("login"), "name": name,
                              "work": cur, "dir": "on" if cur == "full" else "off", "seg": seg})
     return {"owners": {o: xs for o, xs in by_owner.items() if xs}, "non_duty": non_duty, "told": new_told, "week": week,
-            "ingai": [f"{n}（{t}）：{w}" for n, t, w in hist.ingai_violations(dt.date(y + 1, 12, 31))]}   # 先の月の予定も早めに知らせる
+            "ingai": [f"{n}（{t}）：{w}" for n, t, w in ingai_violations(hist, dt.date(y + 1, 12, 31))]}   # 先の月の予定も早めに知らせる
 
 
 def has_items(res):
